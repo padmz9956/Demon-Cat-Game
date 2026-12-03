@@ -6,7 +6,7 @@ const MOUSE = {
   shade: '#d9d4ea',
   // folded wings: darker than the fur so they still read over the pale kitchen
   // tiles and bath porcelain as well as over the dark walls
-  wing: '#c9c2e0',
+  wing: '#b6aecf',
   pink: '#ffb3c6',
   gold: '#ffd166',
   goldDark: '#c99433',
