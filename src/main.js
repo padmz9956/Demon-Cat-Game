@@ -57,6 +57,7 @@ const game = {
   maxHearts: 5,
   power: 'claw',
   pendingPower: null,
+  powerPick: 1,
   shake: 0,
   fishAtLevelStart: 0,
 };
@@ -212,7 +213,20 @@ function openPowerChoice(kind) {
   ui.swapIcon.style.color = next.color;
   ui.swapName.textContent = next.name;
   ui.swapBlurb.textContent = next.blurb;
+  game.powerPick = 1;
+  paintPowerPick();
   show(ui.powerScreen);
+}
+
+/** The pad highlights one of the two cards; A takes the highlighted one. */
+function setPowerPick(index) {
+  game.powerPick = index;
+  paintPowerPick();
+}
+
+function paintPowerPick() {
+  ui.keepBtn.classList.toggle('picked', game.powerPick === 0);
+  ui.swapBtn.classList.toggle('picked', game.powerPick === 1);
 }
 
 function choosePower(takeNew) {
@@ -238,7 +252,7 @@ function choosePower(takeNew) {
   canvas.focus();
 }
 
-/** Xbox controller: A confirms through the menus, B takes the new power, Start pauses. */
+/** Xbox controller: A confirms through the menus, B backs out of the power choice, Start pauses. */
 function handlePadMenu() {
   const pause = input.menuWasPressed('pause');
   const confirm = input.menuWasPressed('confirm');
@@ -250,8 +264,10 @@ function handlePadMenu() {
     return;
   }
   if (game.state === 'powerChoice') {
-    if (confirm) choosePower(false);
-    else if (cancel) choosePower(true);
+    if (input.wasPressed('left')) setPowerPick(0);
+    else if (input.wasPressed('right')) setPowerPick(1);
+    if (confirm) choosePower(game.powerPick === 1);
+    else if (cancel) choosePower(false);
     return;
   }
   if (confirm) {
@@ -664,6 +680,8 @@ function frame(now) {
   } else {
     accumulator = 0;
     game.time += 0.6;
+    // Menu screens never step, so one-shot presses have to be dropped here.
+    input.endStep();
   }
 
   drawWorld(ctx, game);
