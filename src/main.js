@@ -1,1 +1,768 @@
+import { TILE, VIEW_W, VIEW_H, overlap, charAt, clamp } from './world.js';
+import { Input } from './input.js';
+import { buildLevel, LEVELS } from './levels.js';
+import { Player } from './player.js';
+import { Enemy } from './enemies.js';
+import { POWERS, randomPower, firePower } from './powers.js';
+import { drawWorld } from './render.js';
+
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+ctx.imageSmoothingEnabled = false;
+
+const input = new Input();
+
+const ui = {
+  hud: document.getElementById('hud'),
+  hearts: document.getElementById('hearts'),
   livesCount: document.getElementById('livesCount'),
+  fishCount: document.getElementById('fishCount'),
+  powerIcon: document.getElementById('powerIcon'),
+  powerName: document.getElementById('powerName'),
+  cooldownBar: document.getElementById('cooldownBar'),
+  levelName: document.getElementById('levelName'),
+  banner: document.getElementById('banner'),
+  titleScreen: document.getElementById('titleScreen'),
+  introScreen: document.getElementById('introScreen'),
+  introCrawl: document.getElementById('introCrawl'),
+  powerScreen: document.getElementById('powerScreen'),
+  clearScreen: document.getElementById('clearScreen'),
+  clearTitle: document.getElementById('clearTitle'),
+  clearStats: document.getElementById('clearStats'),
+  overScreen: document.getElementById('overScreen'),
+  overStats: document.getElementById('overStats'),
+  winScreen: document.getElementById('winScreen'),
+  winStats: document.getElementById('winStats'),
+  pauseScreen: document.getElementById('pauseScreen'),
+  keepBtn: document.getElementById('keepBtn'),
+  swapBtn: document.getElementById('swapBtn'),
+  keepIcon: document.getElementById('keepIcon'),
+  keepName: document.getElementById('keepName'),
+  keepBlurb: document.getElementById('keepBlurb'),
+  swapIcon: document.getElementById('swapIcon'),
+  swapName: document.getElementById('swapName'),
+  swapBlurb: document.getElementById('swapBlurb'),
+};
+
+const game = {
+  state: 'title',
+  levelIndex: 0,
+  level: null,
+  player: null,
+  enemies: [],
+  pickups: [],
+  projectiles: [],
+  particles: [],
+  camX: 0,
+  time: 0,
+  fish: 0,
+  hearts: 5,
+  maxHearts: 5,
+  power: 'claw',
+  pendingPower: null,
+  powerPick: 1,
+  shake: 0,
+  fishAtLevelStart: 0,
+};
+
+let bannerTimer = 0;
+
+/* ------------------------------------------------------------------ */
+/* Setup                                                              */
+/* ------------------------------------------------------------------ */
+
+function setupLevel(index) {
+  const level = buildLevel(index);
+  game.levelIndex = index;
+  game.level = level;
+  game.enemies = level.enemies.map((data) => new Enemy(data));
+  game.pickups = level.pickups.map((data) => ({
+    type: data.type,
+    kind: data.type === 'power' ? (data.kind === 'random' ? randomPower(game.power) : data.kind) : null,
+    x: data.x + 1,
+    y: data.y + 1,
+    w: 14,
+    h: 14,
+    taken: false,
+  }));
+  game.projectiles = [];
+  game.particles = [];
+  game.player = new Player(level.spawn.x, level.spawn.y);
+  game.camX = clamp(level.spawn.x - VIEW_W * 0.42, 0, level.width * TILE - VIEW_W);
+  game.time = 0;
+  game.shake = 0;
+  game.fishAtLevelStart = game.fish;
+  ui.levelName.textContent = level.name;
+  updateHud();
+}
+
+function startRun() {
+  game.fish = 0;
+  game.hearts = game.maxHearts;
+  game.power = 'claw';
+  setupLevel(0);
+  hideOverlays();
+  ui.hud.classList.remove('hidden');
+  game.state = 'playing';
+  showBanner(game.level.name, game.level.subtitle);
+  updateHud();
+  canvas.focus();
+}
+
+/** Start button: show the backstory crawl, then run once it ends or is skipped. */
+function beginRun() {
+  game.state = 'intro';
+  hide(ui.titleScreen);
+  show(ui.introScreen);
+}
+
+function endIntro() {
+  if (game.state !== 'intro') return;
+  hide(ui.introScreen);
+  startRun();
+}
+
+function advanceLevel() {
+  if (game.levelIndex + 1 >= LEVELS.length) {
+    winRun();
+    return;
+  }
+  setupLevel(game.levelIndex + 1);
+  hideOverlays();
+  game.state = 'playing';
+  showBanner(game.level.name, game.level.subtitle);
+  canvas.focus();
+}
+
+function clearLevel() {
+  game.state = 'levelClear';
+  game.hearts = Math.min(game.maxHearts, game.hearts + 1);
+  game.player.vx = 0;
+  const gained = game.fish - game.fishAtLevelStart;
+  ui.clearTitle.textContent = game.level.name;
+  ui.clearStats.innerHTML =
+    `Fish collected here: <b>${gained}</b><br>` +
+    `Fish in the run: <b>${game.fish}</b><br>` +
+    `Power carried: <b>${POWERS[game.power].name}</b>`;
+  for (let i = 0; i < 26; i++) {
+    burst(game.player.x + 6, game.player.y, 1, {
+      color: i % 2 ? '#ffd166' : '#7ef0d6',
+      speed: 2.5,
+      life: 60,
+      grav: 0.12,
+      shape: 'star',
+      size: 2,
+    });
+  }
+  show(ui.clearScreen);
+  updateHud();
+}
+
+function winRun() {
+  game.state = 'victory';
+  ui.winStats.innerHTML =
+    `Rooms cleared: <b>${LEVELS.length}</b><br>` +
+    `Fish collected: <b>${game.fish}</b><br>` +
+    `Power at the end: <b>${POWERS[game.power].name}</b>`;
+  show(ui.winScreen);
+}
+
+function gameOver() {
+  game.state = 'gameOver';
+  ui.overStats.innerHTML =
+    `Reached: <b>${game.level.name}</b><br>` +
+    `Fish collected: <b>${game.fish}</b>`;
+  show(ui.overScreen);
+}
+
+/* ------------------------------------------------------------------ */
+/* Overlays                                                           */
+/* ------------------------------------------------------------------ */
+
+function show(el) {
+  el.classList.remove('hidden');
+}
+
+function hide(el) {
+  el.classList.add('hidden');
+}
+
+function hideOverlays() {
+  for (const el of [ui.titleScreen, ui.powerScreen, ui.clearScreen, ui.overScreen, ui.winScreen, ui.pauseScreen]) {
+    hide(el);
+  }
+}
+
+function updateHud() {
+  [...ui.hearts.children].forEach((el, i) => el.classList.toggle('off', i >= game.hearts));
+  ui.livesCount.textContent = String(game.hearts);
+  ui.fishCount.textContent = String(game.fish);
+  const power = POWERS[game.power];
+  ui.powerIcon.textContent = power.icon;
+  ui.powerIcon.style.color = power.color;
+  ui.powerName.textContent = power.name;
+}
+
+function showBanner(title, subtitle) {
+  ui.banner.innerHTML = '';
+  const strong = document.createElement('strong');
+  strong.textContent = title;
+  const span = document.createElement('span');
+  span.textContent = subtitle;
+  ui.banner.append(strong, span);
+  ui.banner.classList.remove('hidden', 'show');
+  void ui.banner.offsetWidth;
+  ui.banner.classList.add('show');
+  clearTimeout(bannerTimer);
+  bannerTimer = window.setTimeout(() => ui.banner.classList.add('hidden'), 2000);
+}
+
+function openPowerChoice(kind) {
+  game.pendingPower = kind;
+  game.state = 'powerChoice';
+  const current = POWERS[game.power];
+  const next = POWERS[kind];
+  ui.keepIcon.textContent = current.icon;
+  ui.keepIcon.style.color = current.color;
+  ui.keepName.textContent = current.name;
+  ui.keepBlurb.textContent = current.blurb;
+  ui.swapIcon.textContent = next.icon;
+  ui.swapIcon.style.color = next.color;
+  ui.swapName.textContent = next.name;
+  ui.swapBlurb.textContent = next.blurb;
+  game.powerPick = 1;
+  paintPowerPick();
+  show(ui.powerScreen);
+}
+
+/** The pad highlights one of the two cards; A takes the highlighted one. */
+function setPowerPick(index) {
+  game.powerPick = index;
+  paintPowerPick();
+}
+
+function paintPowerPick() {
+  ui.keepBtn.classList.toggle('picked', game.powerPick === 0);
+  ui.swapBtn.classList.toggle('picked', game.powerPick === 1);
+}
+
+function choosePower(takeNew) {
+  if (game.state !== 'powerChoice') return;
+  if (takeNew && game.pendingPower) game.power = game.pendingPower;
+  game.pendingPower = null;
+  hide(ui.powerScreen);
+  game.state = 'playing';
+  updateHud();
+  const p = game.player;
+  if (p) {
+    for (let i = 0; i < 14; i++) {
+      burst(p.x + p.w / 2, p.y + p.h / 2, 1, {
+        color: POWERS[game.power].color,
+        speed: 2,
+        life: 34,
+        grav: 0.02,
+        shape: 'star',
+        size: 2,
+      });
+    }
+  }
+  canvas.focus();
+}
+
+/** Xbox controller: A confirms through the menus, B backs out of the power choice, Start pauses. */
+function handlePadMenu() {
+  const pause = input.menuWasPressed('pause');
+  const confirm = input.menuWasPressed('confirm');
+  const cancel = input.menuWasPressed('cancel');
+  input.endMenu();
+
+  if (pause) {
+    togglePause();
+    return;
+  }
+  if (game.state === 'powerChoice') {
+    if (input.wasPressed('left')) setPowerPick(0);
+    else if (input.wasPressed('right')) setPowerPick(1);
+    if (confirm) choosePower(game.powerPick === 1);
+    else if (cancel) choosePower(false);
+    return;
+  }
+  if (confirm) {
+    if (game.state === 'title') beginRun();
+    else if (game.state === 'gameOver' || game.state === 'victory') startRun();
+    else if (game.state === 'levelClear') advanceLevel();
+    else if (game.state === 'intro') endIntro();
+  }
+}
+
+function togglePause() {
+  if (game.state === 'playing') {
+    game.state = 'paused';
+    show(ui.pauseScreen);
+  } else if (game.state === 'paused') {
+    game.state = 'playing';
+    hide(ui.pauseScreen);
+    canvas.focus();
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Effects                                                            */
+/* ------------------------------------------------------------------ */
+
+function burst(x, y, count, opts) {
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const speed = (opts.speed || 2) * (0.4 + Math.random());
+    game.particles.push({
+      x,
+      y,
+      vx: Math.cos(a) * speed,
+      vy: Math.sin(a) * speed - 0.4,
+      life: opts.life || 30,
+      max: opts.life || 30,
+      color: opts.color || '#ffffff',
+      size: opts.size || 2,
+      grav: opts.grav === undefined ? 0.14 : opts.grav,
+      shape: opts.shape || 'rect',
+    });
+  }
+}
+
+function dust(x, y) {
+  for (let i = 0; i < 4; i++) {
+    game.particles.push({
+      x: x + (Math.random() - 0.5) * 8,
+      y: y - 1,
+      vx: (Math.random() - 0.5) * 1.2,
+      vy: -Math.random() * 0.8,
+      life: 18,
+      max: 18,
+      color: 'rgba(255,255,255,0.7)',
+      size: 2,
+      grav: 0.04,
+      shape: 'rect',
+    });
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Player damage                                                      */
+/* ------------------------------------------------------------------ */
+
+function hurtPlayer(sourceX, respawn) {
+  const p = game.player;
+  if (!p || p.invuln > 0 || game.state !== 'playing') return;
+
+  game.hearts -= 1;
+  game.shake = 9;
+  burst(p.x + p.w / 2, p.y + p.h / 2, 10, { color: '#ff8fa3', speed: 2.4, life: 26, shape: 'star' });
+  updateHud();
+
+  if (game.hearts <= 0) {
+    gameOver();
+    return;
+  }
+
+  p.invuln = 100;
+  if (respawn) {
+    p.x = p.lastSafe.x;
+    p.y = p.lastSafe.y;
+    p.vx = 0;
+    p.vy = 0;
+    game.camX = clamp(p.x - VIEW_W * 0.42, 0, game.level.width * TILE - VIEW_W);
+  } else {
+    const dir = p.x + p.w / 2 < sourceX ? -1 : 1;
+    p.vx = dir * 3.4;
+    p.vy = -4.6;
+    p.grounded = false;
+  }
+}
+
+function hazardUnderPlayer() {
+  const p = game.player;
+  const c0 = Math.floor(p.x / TILE);
+  const c1 = Math.floor((p.x + p.w - 1) / TILE);
+  const r0 = Math.floor(p.y / TILE);
+  const r1 = Math.floor((p.y + p.h - 1) / TILE);
+  let hit = null;
+  for (let r = r0; r <= r1; r++) {
+    for (let c = c0; c <= c1; c++) {
+      const ch = charAt(game.level, c, r);
+      if (ch === '~') return 'water';
+      if (ch === '^') hit = 'flame';
+    }
+  }
+  return hit;
+}
+
+/* ------------------------------------------------------------------ */
+/* Step                                                               */
+/* ------------------------------------------------------------------ */
+
+function step() {
+  game.time += 1;
+  if (game.shake > 0) game.shake = Math.max(0, game.shake - 0.8);
+
+  const p = game.player;
+  const inp = {
+    left: input.isDown('left'),
+    right: input.isDown('right'),
+    jump: input.isDown('jump'),
+    jumpPressed: input.wasPressed('jump'),
+  };
+
+  p.update(inp, game.level);
+
+  if (p.justLanded) dust(p.x + p.w / 2, p.y + p.h);
+
+  if (p.attackCooldown > 0) p.attackCooldown -= 1;
+  if (input.wasPressed('attack') && p.attackCooldown <= 0) {
+    firePower(game, game.power);
+    p.attackCooldown = POWERS[game.power].cooldown;
+    p.attackFlash = 10;
+  }
+
+  const hazard = hazardUnderPlayer();
+  if (hazard === 'water') {
+    hurtPlayer(p.x, true);
+  } else if (hazard === 'flame') {
+    hurtPlayer(p.x + p.w / 2, false);
+  }
+
+  if (p.y > game.level.height * TILE + 20) {
+    hurtPlayer(p.x, true);
+    if (game.state === 'playing') {
+      p.x = p.lastSafe.x;
+      p.y = p.lastSafe.y;
+      p.vx = 0;
+      p.vy = 0;
+    }
+  }
+
+  p.safeTimer += 1;
+  if (p.grounded && !hazard && p.safeTimer > 8) {
+    p.lastSafe = { x: p.x, y: p.y - 2 };
+    p.safeTimer = 0;
+  }
+
+  for (const e of game.enemies) {
+    if (e.dead) continue;
+    e.update(game.level);
+    if (game.state !== 'playing') break;
+    if (!overlap(p, e)) continue;
+
+    const wasAbove = p.y + p.h - p.vy <= e.y + 7;
+    if (p.vy > 1 && wasAbove) {
+      const died = e.hit(1);
+      p.vy = -6.2;
+      p.squash = 1;
+      game.shake = 4;
+      burst(e.x + e.w / 2, e.y + e.h / 2, died ? 12 : 5, {
+        color: '#fff6d8',
+        speed: 2.2,
+        life: 26,
+        shape: 'star',
+        grav: 0.08,
+      });
+      if (died) {
+        game.fish += 2;
+        updateHud();
+      }
+    } else {
+      hurtPlayer(e.x + e.w / 2, false);
+    }
+    if (game.state !== 'playing') break;
+  }
+
+  updateProjectiles();
+  updatePickups();
+  updateParticles();
+
+  const target = p.x + p.w / 2 - VIEW_W * 0.42;
+  game.camX += (target - game.camX) * 0.15;
+  game.camX = clamp(game.camX, 0, game.level.width * TILE - VIEW_W);
+
+  if (overlap(p, game.level.exit)) clearLevel();
+}
+
+function damageEnemy(e, dmg = 1) {
+  const died = e.hit(dmg);
+  burst(e.x + e.w / 2, e.y + e.h / 2, died ? 10 : 4, {
+    color: died ? '#ffe9b0' : '#ffffff',
+    speed: 2,
+    life: 24,
+    shape: 'star',
+    grav: 0.08,
+  });
+  if (died) {
+    game.fish += 2;
+    updateHud();
+  }
+}
+
+function explodeHairball(pr) {
+  burst(pr.x + pr.w / 2, pr.y + pr.h / 2, 12, {
+    color: '#c9a0ff',
+    speed: 2.6,
+    life: 28,
+    shape: 'ring',
+    grav: 0,
+  });
+  const cx = pr.x + pr.w / 2;
+  const cy = pr.y + pr.h / 2;
+  for (const e of game.enemies) {
+    if (e.dead) continue;
+    const dx = e.x + e.w / 2 - cx;
+    const dy = e.y + e.h / 2 - cy;
+    if (dx * dx + dy * dy < 30 * 30) damageEnemy(e, 1);
+  }
+}
+
+function updateProjectiles() {
+  const level = game.level;
+  for (const pr of game.projectiles) {
+    pr.life -= 1;
+    if (pr.life <= 0) continue;
+
+    if (pr.kind === 'yarn') {
+      const vx = pr.vx;
+      const vy = pr.vy;
+      moveProjectileX(pr, vx);
+      pr.vx = pr.hitWall ? -vx * 0.85 : vx;
+      moveProjectileY(pr, vy);
+      if (pr.grounded) pr.vy = -3.6;
+      else if (pr.ceiling) pr.vy = 0.6;
+      else pr.vy = vy + (pr.gravity || 0);
+    } else if (pr.kind === 'hairball') {
+      const vx = pr.vx;
+      const vy = pr.vy;
+      moveProjectileX(pr, vx);
+      if (pr.hitWall) {
+        explodeHairball(pr);
+        pr.life = 0;
+        continue;
+      }
+      moveProjectileY(pr, vy);
+      if (pr.grounded || pr.ceiling) {
+        explodeHairball(pr);
+        pr.life = 0;
+        continue;
+      }
+      pr.vy = vy + (pr.gravity || 0);
+    } else if (pr.kind === 'beam') {
+      moveProjectileX(pr, pr.vx);
+      if (pr.hitWall) pr.life = 0;
+    } else if (pr.kind === 'bubble') {
+      let target = null;
+      let best = 150;
+      for (const e of game.enemies) {
+        if (e.dead) continue;
+        const dx = e.x + e.w / 2 - (pr.x + pr.w / 2);
+        const dy = e.y + e.h / 2 - (pr.y + pr.h / 2);
+        const d = Math.hypot(dx, dy);
+        if (d < best) {
+          best = d;
+          target = e;
+        }
+      }
+      if (target) {
+        const dx = target.x + target.w / 2 - (pr.x + pr.w / 2);
+        const dy = target.y + target.h / 2 - (pr.y + pr.h / 2);
+        const d = Math.hypot(dx, dy) || 1;
+        pr.vx = clamp(pr.vx + (dx / d) * 0.12, -2.3, 2.3);
+        pr.vy = clamp(pr.vy + (dy / d) * 0.12, -2.3, 2.3);
+      }
+      pr.vy += Math.sin(game.time * 0.12) * 0.015;
+      pr.x += pr.vx;
+      pr.y += pr.vy;
+    }
+
+    for (const e of game.enemies) {
+      if (e.dead || pr.hits.has(e)) continue;
+      if (!overlap(pr, e)) continue;
+      pr.hits.add(e);
+      damageEnemy(e, 1);
+      if (!pr.pierce) {
+        pr.life = 0;
+        break;
+      }
+    }
+  }
+  game.projectiles = game.projectiles.filter((pr) => pr.life > 0);
+}
+
+function moveProjectileX(pr, dx) {
+  pr.x += dx;
+  pr.hitWall = 0;
+  const row = Math.floor((pr.y + pr.h / 2) / TILE);
+  const col = Math.floor((pr.x + pr.w / 2) / TILE);
+  if (isWall(col, row)) {
+    pr.x -= dx;
+    pr.hitWall = dx > 0 ? 1 : -1;
+  }
+}
+
+function moveProjectileY(pr, dy) {
+  pr.y += dy;
+  pr.grounded = false;
+  pr.ceiling = false;
+  const row = Math.floor((pr.y + pr.h / 2) / TILE);
+  const col = Math.floor((pr.x + pr.w / 2) / TILE);
+  if (isWall(col, row)) {
+    pr.y -= dy;
+    if (dy > 0) pr.grounded = true;
+    else pr.ceiling = true;
+  }
+}
+
+function isWall(col, row) {
+  const ch = charAt(game.level, col, row);
+  return ch === '#' || ch === 'B';
+}
+
+function updatePickups() {
+  const p = game.player;
+  for (const pk of game.pickups) {
+    if (pk.taken || !overlap(p, pk)) continue;
+
+    if (pk.type === 'fish') {
+      pk.taken = true;
+      game.fish += 1;
+      burst(pk.x + pk.w / 2, pk.y + pk.h / 2, 4, {
+        color: '#7ef0d6',
+        speed: 1.4,
+        life: 20,
+        grav: 0.02,
+        shape: 'star',
+      });
+      updateHud();
+    } else if (pk.type === 'heart') {
+      pk.taken = true;
+      if (game.hearts < game.maxHearts) game.hearts += 1;
+      else game.fish += 3;
+      burst(pk.x + pk.w / 2, pk.y + pk.h / 2, 10, {
+        color: '#ff8fa3',
+        speed: 2,
+        life: 30,
+        grav: 0.03,
+        shape: 'star',
+      });
+      updateHud();
+    } else if (pk.type === 'power') {
+      pk.taken = true;
+      openPowerChoice(pk.kind);
+      break;
+    }
+  }
+}
+
+function updateParticles() {
+  for (const pt of game.particles) {
+    pt.vy += pt.grav;
+    pt.x += pt.vx;
+    pt.y += pt.vy;
+    pt.vx *= 0.99;
+    pt.life -= 1;
+  }
+  game.particles = game.particles.filter((pt) => pt.life > 0);
+}
+
+/* ------------------------------------------------------------------ */
+/* Main loop                                                          */
+/* ------------------------------------------------------------------ */
+
+const STEP_MS = 1000 / 60;
+let accumulator = 0;
+let lastTime = performance.now();
+
+function frame(now) {
+  const delta = Math.min(now - lastTime, 100);
+  lastTime = now;
+
+  input.poll();
+  handlePadMenu();
+
+  if (game.state === 'playing') {
+    accumulator += delta;
+    let guard = 0;
+    while (accumulator >= STEP_MS && guard < 5) {
+      if (game.state !== 'playing') {
+        accumulator = 0;
+        break;
+      }
+      step();
+      input.endStep();
+      accumulator -= STEP_MS;
+      guard += 1;
+    }
+  } else {
+    accumulator = 0;
+    game.time += 0.6;
+    // Menu screens never step, so one-shot presses have to be dropped here.
+    input.endStep();
+  }
+
+  drawWorld(ctx, game);
+  updateCooldownBar();
+  requestAnimationFrame(frame);
+}
+
+function updateCooldownBar() {
+  const p = game.player;
+  const power = POWERS[game.power];
+  const ratio = p && power ? 1 - Math.max(0, p.attackCooldown) / power.cooldown : 1;
+  ui.cooldownBar.style.width = `${clamp(ratio, 0, 1) * 100}%`;
+}
+
+/* ------------------------------------------------------------------ */
+/* Wiring                                                             */
+/* ------------------------------------------------------------------ */
+
+window.addEventListener('keydown', (e) => {
+  if (game.state === 'intro') {
+    if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space' || e.code === 'Escape') {
+      endIntro();
+      e.preventDefault();
+    }
+    return;
+  }
+  if (e.code === 'Enter' || e.code === 'NumpadEnter') {
+    if (game.state === 'title') beginRun();
+    else if (game.state === 'gameOver' || game.state === 'victory') startRun();
+    else if (game.state === 'levelClear') advanceLevel();
+    e.preventDefault();
+    return;
+  }
+  if (e.code === 'KeyP' || e.code === 'Escape') {
+    togglePause();
+    e.preventDefault();
+    return;
+  }
+  if (game.state === 'powerChoice') {
+    if (e.code === 'Digit1' || e.code === 'Numpad1') choosePower(false);
+    else if (e.code === 'Digit2' || e.code === 'Numpad2') choosePower(true);
+  }
+});
+
+document.getElementById('startBtn').addEventListener('click', beginRun);
+ui.introScreen.addEventListener('pointerdown', endIntro);
+ui.introCrawl.addEventListener('animationend', endIntro);
+document.getElementById('nextBtn').addEventListener('click', advanceLevel);
+document.getElementById('retryBtn').addEventListener('click', startRun);
+document.getElementById('winBtn').addEventListener('click', startRun);
+document.getElementById('resumeBtn').addEventListener('click', togglePause);
+document.getElementById('keepBtn').addEventListener('click', () => choosePower(false));
+document.getElementById('swapBtn').addEventListener('click', () => choosePower(true));
+
+window.addEventListener('pointerdown', () => canvas.focus());
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+// Title backdrop: room one, frozen, with the HUD hidden.
+setupLevel(0);
+ui.hud.classList.add('hidden');
+game.camX = clamp(80, 0, game.level.width * TILE - VIEW_W);
+updateHud();
+canvas.focus();
+
+requestAnimationFrame(frame);
