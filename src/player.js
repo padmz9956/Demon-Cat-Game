@@ -9,9 +9,8 @@ const MAX_FALL = 10;
 const JUMP_VEL = -7.6;
 const COYOTE = 7;
 const BUFFER = 8;
-// Ticks the knockback pose holds after a hit (~0.3s: long enough to read, short
-// enough that it never fights the player's control).
-export const HURT_TICKS = 18;
+// Ticks the hurt frame holds after a hit (~0.23s at 60fps).
+const HURT_TICKS = 14;
 
 export class Player {
   constructor(x, y) {

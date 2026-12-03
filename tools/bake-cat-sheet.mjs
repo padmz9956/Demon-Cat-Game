@@ -7,10 +7,9 @@
 // changing drawPlayer or the frame table; pass a path to write somewhere else.
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
-import { drawPlayer } from '../src/render.js';
 import {
   CAT_FRAME_SPECS,
   CELL_W,
@@ -30,6 +29,26 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = process.argv[2] ? path.resolve(process.argv[2]) : path.join(ROOT, 'assets/cat-sheet.png');
 
 const ROWS = Math.ceil(CAT_FRAME_SPECS.length / COLS);
+
+/**
+ * drawPlayer is internal to render.js, so import a temporary copy of the module
+ * that exports it: the bake then drives exactly the drawing code the game runs.
+ */
+async function loadDrawPlayer() {
+  const source = readFileSync(path.join(ROOT, 'src/render.js'), 'utf8');
+  const patched = source.replace('function drawPlayer(', 'export function drawPlayer(');
+  if (patched === source) throw new Error('drawPlayer not found in src/render.js');
+  const tmp = path.join(ROOT, 'src', `.bake-render-${process.pid}.mjs`);
+  writeFileSync(tmp, patched);
+  try {
+    const mod = await import(`${pathToFileURL(tmp).href}?bake=${process.pid}`);
+    return mod.drawPlayer;
+  } finally {
+    rmSync(tmp, { force: true });
+  }
+}
+
+const drawPlayer = await loadDrawPlayer();
 
 function isInk(r, g, b) {
   return Math.abs(r - INK[0]) < 8 && Math.abs(g - INK[1]) < 8 && Math.abs(b - INK[2]) < 8;
