@@ -40,15 +40,21 @@ export function drawMouse(ctx, e, time) {
   ctx.translate(cx, feet - bob);
   if (e.dir < 0) ctx.scale(-1, 1);
 
-  // flyer wings: a stepped pixel wing that flaps between two frames
+  // flyer wings: an outlined feather wing that beats between two heights
   if (flying) {
-    const wy = flap ? -17 : -12;
-    const step = flap ? -2 : 2;
-    for (let i = 0; i < 3; i++) {
-      pixel(ctx, -9 - i * 2, wy + step * i - 1, 3, 3, pal.ink);
-      pixel(ctx, -8 - i * 2, wy + step * i, 2, 2, pal.fur);
-    }
-    pixel(ctx, -11, wy + step * 2, 2, 1, pal.shade);
+    const wy = flap ? -28 : -20;
+    pixel(ctx, -15, wy, 3, 1, pal.ink);
+    pixel(ctx, -16, wy + 1, 5, 1, pal.ink);
+    pixel(ctx, -16, wy + 2, 6, 1, pal.ink);
+    pixel(ctx, -15, wy + 3, 7, 1, pal.ink);
+    pixel(ctx, -14, wy + 4, 7, 1, pal.ink);
+    pixel(ctx, -12, wy + 5, 6, 1, pal.ink);
+    pixel(ctx, -10, wy + 6, 5, 1, pal.ink);
+    pixel(ctx, -15, wy + 1, 3, 1, pal.fur);
+    pixel(ctx, -15, wy + 2, 4, 1, pal.fur);
+    pixel(ctx, -14, wy + 3, 5, 1, pal.shade);
+    pixel(ctx, -13, wy + 4, 5, 1, pal.shade);
+    pixel(ctx, -11, wy + 5, 4, 1, pal.shade);
   }
 
   // tail
@@ -96,12 +102,12 @@ export function drawMouse(ctx, e, time) {
   pixel(ctx, 7, -17, 3, 1, '#ffffff');
   pixel(ctx, 7, -15, 3, 1, '#ffffff');
 
-  // guards wear a gold crest and collar
+  // guards wear a gold gorget and a crest growing out of the head
   if (e.type === 'guard') {
-    pixel(ctx, -2, -27, 5, 1, pal.goldDark);
-    pixel(ctx, -1, -28, 3, 1, pal.gold);
-    pixel(ctx, -6, -11, 12, 1, pal.goldDark);
-    pixel(ctx, -6, -10, 12, 1, pal.gold);
+    pixel(ctx, -5, -11, 11, 2, pal.gold);
+    pixel(ctx, -1, -24, 2, 1, pal.goldDark);
+    pixel(ctx, -1, -25, 2, 1, pal.gold);
+    pixel(ctx, -1, -26, 1, 1, pal.gold);
   }
 
   // halo: a gold arc floating clear of the ears
