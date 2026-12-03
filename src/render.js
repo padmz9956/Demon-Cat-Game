@@ -1,5 +1,10 @@
 import { TILE, VIEW_W, VIEW_H, charAt, isBlock, isPlank } from './world.js';
 import { POWERS } from './powers.js';
+import { CAT_SHEET, catFrameFor, catFrameRect, loadCatSheet } from './sprites.js';
+
+// Start loading the baked sprite sheet; until it lands drawPlayer falls back to
+// the procedural cat below, so the game never shows a missing cat.
+loadCatSheet();
 
 const CAT = {
   ink: '#4a2211',
@@ -974,6 +979,26 @@ function drawPlayer(ctx, p, game) {
   const pose = attackPose(game.power, attack);
   const puff = pose.puff || 0;
 
+  // Baked pixel sprite (assets/cat-sheet.png); the procedural cat below is the fallback
+  // until the sheet finishes loading.
+  if (CAT_SHEET.ready) {
+    const rect = catFrameRect(catFrameFor(game, p));
+    ctx.save();
+    ctx.translate(cx, feet);
+    ctx.scale(p.facing, 1);
+    ctx.scale(1 + squash, 1 - squash);
+    ctx.drawImage(
+      CAT_SHEET.img,
+      rect.sx, rect.sy, CAT_SHEET.cellW, CAT_SHEET.cellH,
+      -CAT_SHEET.anchorX, -CAT_SHEET.anchorY, CAT_SHEET.cellW, CAT_SHEET.cellH,
+    );
+    if (!game.noFlourish) {
+      drawPowerFlourish(ctx, game.power, attack, pose, 5 + pose.lean * 2, -18, game);
+    }
+    ctx.restore();
+    return;
+  }
+
   ctx.save();
   ctx.translate(cx, feet);
   ctx.scale(p.facing, 1);
@@ -1286,7 +1311,7 @@ function drawPlayer(ctx, p, game) {
   ctx.stroke();
 
   // each power gets its own attack pose and flourish
-  drawPowerFlourish(ctx, game.power, attack, pose, hx, hy, game);
+  if (!game.noFlourish) drawPowerFlourish(ctx, game.power, attack, pose, hx, hy, game);
 
   ctx.restore();
 }
@@ -1412,5 +1437,4 @@ function drawParticles(ctx, game) {
   }
   ctx.globalAlpha = 1;
 }
-
 
