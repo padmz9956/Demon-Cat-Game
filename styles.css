@@ -75,6 +75,7 @@ canvas#game {
   flex-direction: column;
   gap: 1.6cqw;
 }
+.hud-left { align-items: flex-start; }
 .hud-right { align-items: flex-end; }
 
 .hud-row { display: flex; align-items: center; gap: 1.4cqw; }
