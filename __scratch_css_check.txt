@@ -1,0 +1,16 @@
+.intro-skip {
+  position: absolute;
+  left: 50%;
+  bottom: 2.6cqw;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 0.9cqw 2.2cqw;
+  border-radius: 99px;
+  background: rgba(8, 5, 16, 0.88);
+  border: 0.35cqw solid #3d2c59;
+  font-size: 2.2cqw;
+  letter-spacing: 0.1em;
+  color: #cdbfe6;
+  white-space: nowrap;
+  pointer-events: none;
+}
