@@ -9,6 +9,7 @@ const MAX_FALL = 10;
 const JUMP_VEL = -7.6;
 const COYOTE = 7;
 const BUFFER = 8;
+const HURT_TICKS = 14;
 
 export class Player {
   constructor(x, y) {
@@ -26,6 +27,8 @@ export class Player {
     this.squash = 0;
     this.justLanded = false;
     this.invuln = 0;
+    this.hurtTimer = 0;
+    this.prevInvuln = 0;
     this.attackCooldown = 0;
     this.attackFlash = 0;
     this.lastSafe = { x, y };
@@ -72,6 +75,10 @@ export class Player {
 
     if (this.squash > 0) this.squash = Math.max(0, this.squash - 0.12);
     if (this.invuln > 0) this.invuln--;
+    if (this.hurtTimer > 0) this.hurtTimer--;
+    // A fresh invulnerability window means Mittens just got hit: play the hurt frame.
+    if (this.invuln > this.prevInvuln) this.hurtTimer = HURT_TICKS;
+    this.prevInvuln = this.invuln;
     if (this.attackFlash > 0) this.attackFlash--;
   }
 }
