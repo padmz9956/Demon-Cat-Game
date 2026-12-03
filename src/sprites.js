@@ -13,7 +13,9 @@ export const CAT_SHEET = {
   anchorY: 33,
 };
 
-export function loadCatSheet(src = 'assets/cat-sheet.png') {
+// Bump the ?v= whenever the sheet is rebaked so players never blit a stale image
+// against the current frame grid.
+export function loadCatSheet(src = 'assets/cat-sheet.png?v=2') {
   if (typeof Image === 'undefined') return;
   const img = new Image();
   img.decoding = 'async';
