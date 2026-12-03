@@ -965,7 +965,7 @@ function drawPlayer(ctx, p, game) {
   ctx.fill();
   ctx.restore();
 
-  if (p.invuln > 0 && Math.floor(game.time / 3) % 2 === 0) return;
+  if (p.invuln > 0 && p.hurtTimer <= 0 && Math.floor(game.time / 3) % 2 === 0) return;
 
   const running = p.grounded && Math.abs(p.vx) > 0.35;
   const phase = p.anim * 1.6;
@@ -974,9 +974,17 @@ function drawPlayer(ctx, p, game) {
   const bob = running ? Math.abs(Math.sin(phase)) * 1.1 : Math.sin(p.anim * 0.5) * 0.5;
   const air = !p.grounded;
   const squash = p.squash * 0.16;
-  const tailWag = Math.sin(p.anim * 1.1) * 2.4;
+  // Damage recoil: for the first ticks after a hit the hurt frame plays instead of the blink.
+  const hurt = p.hurtTimer > 0 ? Math.min(1, p.hurtTimer / 14) : 0;
+  const tailWag = Math.sin(p.anim * 1.1) * 2.4 + hurt * 3.4;
   const attack = p.attackFlash > 0 ? 1 - p.attackFlash / 10 : 0;
   const pose = attackPose(game.power, attack);
+  if (hurt > 0) {
+    // knocked back: shoved away from the hit, chin up, tail whipped up
+    pose.dx -= 1.9 * hurt;
+    pose.dy -= 1.3 * hurt;
+    pose.lean -= 2.6 * hurt;
+  }
   const puff = pose.puff || 0;
 
   // Baked pixel sprite (assets/cat-sheet.png); the procedural cat below is the fallback
@@ -1247,7 +1255,7 @@ function drawPlayer(ctx, p, game) {
   // eyes
   const blink = Math.sin(game.time * 0.021) > 0.985;
   for (const ex of [hx + 1.1, hx + 5.3]) {
-    if (blink) {
+    if (blink || hurt > 0.35) {
       ctx.strokeStyle = CAT.ink;
       ctx.lineWidth = 1.4;
       ctx.beginPath();
@@ -1293,6 +1301,10 @@ function drawPlayer(ctx, p, game) {
   ctx.lineTo(hx + 5.2, hy + 4.4);
   ctx.lineTo(hx + 6.9, hy + 3.8);
   ctx.stroke();
+  if (hurt > 0.35) {
+    // yelling open mouth while knocked back
+    ellipse(ctx, hx + 5.3, hy + 4.5, 1.5, 1.2 + hurt * 0.8, CAT.ink);
+  }
 
   // bared fangs
   poly(ctx, [[hx + 3.3, hy + 3.6], [hx + 4.5, hy + 3.6], [hx + 3.9, hy + 5.4]], CAT.fang, CAT.ink, 0.6);
