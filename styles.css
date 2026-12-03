@@ -412,6 +412,7 @@ kbd {
   transform-origin: 50% 0;
   transform: rotateX(34deg) translateY(8%);
   opacity: 0;
+  animation: crawlUp 30s linear forwards;
 }
 .intro-crawl p { margin: 0 0 2.6cqw; text-wrap: pretty; }
 .intro-crawl .crawl-title {
@@ -428,8 +429,6 @@ kbd {
   text-transform: uppercase;
   color: #ff9fbf;
 }
-.intro-crawl.run { animation: crawlUp 30s linear forwards; }
-
 @keyframes crawlUp {
   0% { transform: rotateX(34deg) translateY(8%); opacity: 0; }
   5% { opacity: 1; }
