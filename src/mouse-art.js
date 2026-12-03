@@ -57,15 +57,27 @@ export function drawMouse(ctx, e, time) {
     pixel(ctx, -13, wy + 4, 5, 1, pal.shade);
     pixel(ctx, -11, wy + 5, 4, 1, pal.shade);
   } else {
-    // folded pair: two small feather fans tucked behind the shoulders
-    pixel(ctx, -9, -13, 3, 1, pal.ink);
-    pixel(ctx, -11, -12, 4, 1, pal.ink);
-    pixel(ctx, -10, -11, 3, 1, pal.ink);
-    pixel(ctx, -10, -12, 2, 1, pal.fur);
-    pixel(ctx, 7, -13, 3, 1, pal.ink);
-    pixel(ctx, 8, -12, 4, 1, pal.ink);
-    pixel(ctx, 7, -11, 3, 1, pal.ink);
-    pixel(ctx, 8, -12, 2, 1, pal.fur);
+    // folded pair on the walkers and guards: a small feather fan rising along
+    // the back from the shoulder to behind the head, tips staggered outward, lit
+    // along the spine and shaded outside. Seen from the side the two folded wings
+    // overlap into this fan; the tail and robe draw over its base to tuck it in.
+    pixel(ctx, -12, -20, 2, 1, pal.ink);
+    pixel(ctx, -13, -19, 3, 1, pal.ink);
+    pixel(ctx, -13, -18, 3, 1, pal.ink);
+    pixel(ctx, -14, -17, 4, 1, pal.ink);
+    pixel(ctx, -14, -16, 4, 1, pal.ink);
+    pixel(ctx, -14, -15, 5, 1, pal.ink);
+    pixel(ctx, -14, -14, 5, 1, pal.ink);
+    pixel(ctx, -13, -13, 6, 1, pal.ink);
+    pixel(ctx, -12, -12, 6, 1, pal.ink);
+    pixel(ctx, -12, -19, 2, 1, pal.fur);
+    pixel(ctx, -12, -18, 2, 1, pal.fur);
+    pixel(ctx, -13, -17, 2, 1, pal.fur);
+    pixel(ctx, -13, -16, 2, 1, pal.fur);
+    pixel(ctx, -13, -15, 3, 1, pal.fur);
+    pixel(ctx, -13, -14, 3, 1, pal.shade);
+    pixel(ctx, -12, -13, 4, 1, pal.shade);
+    pixel(ctx, -11, -12, 4, 1, pal.shade);
   }
 
   // tail
