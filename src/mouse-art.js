@@ -1,0 +1,115 @@
+import { pixel, pixelDisc } from './draw-utils.js';
+
+const MOUSE = {
+  ink: '#3b3352',
+  fur: '#fdfbff',
+  shade: '#d9d4ea',
+  pink: '#ffb3c6',
+  gold: '#ffd166',
+  goldDark: '#c99433',
+  robe: '#e7dcff',
+  eye: '#54406b',
+};
+
+// Taking a hit whitens the mouse for a few ticks without changing its shape.
+const FLASH = { ...MOUSE, fur: '#ffffff', shade: '#f2eefc', robe: '#fffdff' };
+
+/** The heavenly mice, drawn from whole pixels so they read as crisp as Mittens. */
+export function drawMouse(ctx, e, time) {
+  const cx = Math.round(e.x + e.w / 2);
+  const feet = Math.round(e.y + e.h);
+  const t = time * 0.12 + e.seed;
+  const flying = e.type === 'flyer';
+  const pal = e.flash > 0 ? FLASH : MOUSE;
+  const walk = flying ? 0 : Math.round(Math.sin(t * 1.6) * 2);
+  const bob = flying ? Math.round(Math.sin(t) * 1.5) : Math.round(Math.abs(Math.sin(t * 1.6)));
+  const flap = Math.sin(time * 0.45 + e.seed) > 0;
+
+  // Soft contact shadow; the mouse itself is pixel-snapped.
+  ctx.save();
+  ctx.globalAlpha = 0.2;
+  ctx.fillStyle = '#000';
+  if (!flying) {
+    ctx.beginPath();
+    ctx.ellipse(cx, feet - 1, 8, 2.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  ctx.save();
+  ctx.translate(cx, feet - bob);
+  if (e.dir < 0) ctx.scale(-1, 1);
+
+  // flyer wings: a stepped pixel wing that flaps between two frames
+  if (flying) {
+    const wy = flap ? -17 : -12;
+    const step = flap ? -2 : 2;
+    for (let i = 0; i < 3; i++) {
+      pixel(ctx, -9 - i * 2, wy + step * i - 1, 3, 3, pal.ink);
+      pixel(ctx, -8 - i * 2, wy + step * i, 2, 2, pal.fur);
+    }
+    pixel(ctx, -11, wy + step * 2, 2, 1, pal.shade);
+  }
+
+  // tail
+  for (const [tx, ty] of [[-8, -6], [-9, -7], [-10, -9], [-10, -11]]) {
+    pixel(ctx, tx, ty, 2, 2, pal.shade);
+  }
+  pixel(ctx, -10, -13, 2, 2, pal.pink);
+
+  // robe with stepped shoulders, a gold stripe and a gold hem
+  pixel(ctx, -4, -13, 9, 1, pal.ink);
+  pixel(ctx, -6, -12, 13, 1, pal.ink);
+  pixel(ctx, -7, -11, 15, 9, pal.ink);
+  pixel(ctx, -3, -12, 7, 1, pal.robe);
+  pixel(ctx, -5, -11, 11, 7, pal.robe);
+  pixel(ctx, -6, -4, 13, 2, pal.robe);
+  pixel(ctx, -1, -11, 2, 7, pal.gold);
+  pixel(ctx, -6, -5, 12, 1, pal.gold);
+  pixel(ctx, -6, -3, 12, 1, pal.ink);
+
+  // feet
+  pixel(ctx, -4 + walk, -2, 4, 2, pal.pink);
+  pixel(ctx, 1 - walk, -2, 4, 2, pal.pink);
+  pixel(ctx, -4 + walk, 0, 4, 1, pal.ink);
+  pixel(ctx, 1 - walk, 0, 4, 1, pal.ink);
+
+  // ears
+  pixelDisc(ctx, -6, -23, 4.2, 4.4, pal.ink);
+  pixelDisc(ctx, 5, -23, 4.2, 4.4, pal.ink);
+  pixelDisc(ctx, -6, -23, 3.2, 3.4, pal.fur);
+  pixelDisc(ctx, 5, -23, 3.2, 3.4, pal.fur);
+  pixelDisc(ctx, -6, -23, 1.8, 1.8, pal.pink);
+  pixelDisc(ctx, 5, -23, 1.8, 1.8, pal.pink);
+
+  // head, muzzle, nose, eyes and whiskers
+  pixelDisc(ctx, 1, -18, 6.6, 5.9, pal.ink);
+  pixelDisc(ctx, 1, -18, 5.6, 4.9, pal.fur);
+  pixelDisc(ctx, 1, -14, 4.6, 1.4, pal.shade);
+  pixelDisc(ctx, 3, -15, 3.2, 2.2, pal.shade);
+  pixel(ctx, 4, -16, 2, 2, pal.pink);
+  pixel(ctx, 1, -14, 3, 1, pal.ink);
+  pixel(ctx, -2, -20, 2, 2, pal.eye);
+  pixel(ctx, 2, -20, 2, 2, pal.eye);
+  pixel(ctx, -2, -20, 1, 1, '#ffffff');
+  pixel(ctx, 2, -20, 1, 1, '#ffffff');
+  pixel(ctx, 7, -17, 3, 1, '#ffffff');
+  pixel(ctx, 7, -15, 3, 1, '#ffffff');
+
+  // guards wear a gold crest and collar
+  if (e.type === 'guard') {
+    pixel(ctx, -2, -27, 5, 1, pal.goldDark);
+    pixel(ctx, -1, -28, 3, 1, pal.gold);
+    pixel(ctx, -6, -11, 12, 1, pal.goldDark);
+    pixel(ctx, -6, -10, 12, 1, pal.gold);
+  }
+
+  // halo: a gold arc floating clear of the ears
+  pixel(ctx, -3, -35, 9, 1, pal.gold);
+  pixel(ctx, -6, -34, 4, 1, pal.gold);
+  pixel(ctx, 5, -34, 4, 1, pal.gold);
+  pixel(ctx, -7, -33, 2, 1, pal.gold);
+  pixel(ctx, 7, -33, 2, 1, pal.gold);
+
+  ctx.restore();
+}
