@@ -4,6 +4,9 @@ const MOUSE = {
   ink: '#3b3352',
   fur: '#fdfbff',
   shade: '#d9d4ea',
+  // folded wings: darker than the fur so they still read over the pale kitchen
+  // tiles and bath porcelain as well as over the dark walls
+  wing: '#c9c2e0',
   pink: '#ffb3c6',
   gold: '#ffd166',
   goldDark: '#c99433',
@@ -72,12 +75,12 @@ export function drawMouse(ctx, e, time) {
     pixel(ctx, -12, -12, 6, 1, pal.ink);
     pixel(ctx, -12, -19, 2, 1, pal.fur);
     pixel(ctx, -12, -18, 2, 1, pal.fur);
-    pixel(ctx, -13, -17, 2, 1, pal.fur);
-    pixel(ctx, -13, -16, 2, 1, pal.fur);
-    pixel(ctx, -13, -15, 3, 1, pal.fur);
-    pixel(ctx, -13, -14, 3, 1, pal.shade);
-    pixel(ctx, -12, -13, 4, 1, pal.shade);
-    pixel(ctx, -11, -12, 4, 1, pal.shade);
+    pixel(ctx, -13, -17, 2, 1, pal.wing);
+    pixel(ctx, -13, -16, 2, 1, pal.wing);
+    pixel(ctx, -13, -15, 3, 1, pal.wing);
+    pixel(ctx, -13, -14, 3, 1, pal.wing);
+    pixel(ctx, -12, -13, 4, 1, pal.wing);
+    pixel(ctx, -11, -12, 4, 1, pal.wing);
   }
 
   // tail
