@@ -3,21 +3,11 @@ import { POWERS } from './powers.js';
 import { loadCatSheet } from './sprites.js';
 import { ellipse, poly } from './draw-utils.js';
 import { drawPlayer } from './cat-art.js';
+import { drawMouse } from './mouse-art.js';
 
 // Start loading the baked sprite sheet; until it lands drawPlayer (in cat-art.js)
 // falls back to the procedural cat, so the game never shows a missing cat.
 loadCatSheet();
-
-const MOUSE = {
-  ink: '#3b3352',
-  fur: '#fdfbff',
-  shade: '#d9d4ea',
-  pink: '#ffb3c6',
-  gold: '#ffd166',
-  goldDark: '#c99433',
-  robe: '#e7dcff',
-  eye: '#54406b',
-};
 
 /* ------------------------------------------------------------------ */
 /* Scene                                                              */
@@ -615,132 +605,6 @@ function drawPickups(ctx, game) {
       ctx.restore();
     }
   }
-}
-
-/* ------------------------------------------------------------------ */
-/* Heavenly mice                                                      */
-/* ------------------------------------------------------------------ */
-
-function drawMouse(ctx, e, time) {
-  const cx = Math.round(e.x + e.w / 2);
-  const feet = Math.round(e.y + e.h);
-  const t = time * 0.12 + e.seed;
-  const flying = e.type === 'flyer';
-  const guard = e.type === 'guard';
-  const walk = flying ? 0 : Math.round(Math.sin(t * 1.6) * 2);
-  const bob = flying ? Math.round(Math.sin(t) * 1.5) : Math.round(Math.abs(Math.sin(t * 1.6)));
-  const flap = Math.sin(time * 0.45 + e.seed) > 0;
-
-  // Soft contact shadow; every part of the mouse itself is pixel-snapped.
-  ctx.save();
-  ctx.globalAlpha = 0.2;
-  ctx.fillStyle = '#000';
-  if (!flying) {
-    ctx.beginPath();
-    ctx.ellipse(cx, feet - 1, 8, 2.6, 0, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.restore();
-
-  ctx.save();
-  ctx.translate(cx, feet - bob);
-  if (e.dir < 0) ctx.scale(-1, 1);
-
-  const flashing = e.flash > 0;
-  const fur = flashing ? '#ffffff' : MOUSE.fur;
-  const shade = flashing ? '#f2eefc' : MOUSE.shade;
-  const robe = flashing ? '#fffdff' : MOUSE.robe;
-
-  const px = (x, y, w, h, color) => {
-    ctx.fillStyle = color;
-    ctx.fillRect(x, y, w, h);
-  };
-
-  // Rounded pixel disc: whole-pixel rows, so no anti-aliased edges.
-  const disc = (dx, dy, rx, ry, color) => {
-    ctx.fillStyle = color;
-    const top = Math.floor(dy - ry);
-    const bottom = Math.ceil(dy + ry);
-    for (let y = top; y <= bottom; y++) {
-      const n = (y + 0.5 - dy) / ry;
-      if (n <= -1 || n >= 1) continue;
-      const half = Math.sqrt(1 - n * n) * rx;
-      const x0 = Math.round(dx - half);
-      const x1 = Math.round(dx + half);
-      if (x1 > x0) ctx.fillRect(x0, y, x1 - x0, 1);
-    }
-  };
-
-  // wings for the flyer, a stepped pixel wing that flaps in two frames
-  if (flying) {
-    const wy = flap ? -17 : -12;
-    const step = flap ? -2 : 2;
-    for (let i = 0; i < 3; i++) {
-      px(-8 - i * 2 - 1, wy + step * i - 1, 3, 3, MOUSE.ink);
-      px(-8 - i * 2, wy + step * i, 2, 2, fur);
-    }
-    px(-11, wy + step * 2, 2, 1, shade);
-  }
-
-  // tail: stepped blocks along a curve
-  for (const [tx, ty] of [[-8, -6], [-9, -7], [-10, -9], [-10, -11]]) {
-    px(tx, ty, 2, 2, shade);
-  }
-  px(-10, -13, 2, 2, MOUSE.pink);
-
-  // robe: stepped shoulders and hem, gold stripe and trim
-  px(-4, -13, 9, 1, MOUSE.ink);
-  px(-6, -12, 13, 1, MOUSE.ink);
-  px(-7, -11, 15, 9, MOUSE.ink);
-  px(-3, -12, 7, 1, robe);
-  px(-5, -11, 11, 7, robe);
-  px(-6, -4, 13, 2, robe);
-  px(-6, -5, 12, 1, MOUSE.gold);
-  px(-1, -11, 2, 7, MOUSE.gold);
-  px(-6, -3, 12, 1, MOUSE.ink);
-
-  // feet
-  px(-4 + walk, -2, 4, 2, MOUSE.pink);
-  px(1 - walk, -2, 4, 2, MOUSE.pink);
-  px(-4 + walk, 0, 4, 1, MOUSE.ink);
-  px(1 - walk, 0, 4, 1, MOUSE.ink);
-
-  // ears
-  disc(-6, -23, 4.2, 4.4, MOUSE.ink);
-  disc(5, -23, 4.2, 4.4, MOUSE.ink);
-  disc(-6, -23, 3.2, 3.4, fur);
-  disc(5, -23, 3.2, 3.4, fur);
-  disc(-6, -23, 1.8, 1.8, MOUSE.pink);
-  disc(5, -23, 1.8, 1.8, MOUSE.pink);
-
-  // head
-  disc(1, -18, 6.6, 5.9, MOUSE.ink);
-  disc(1, -18, 5.6, 4.9, fur);
-  disc(1, -14, 4.6, 1.4, shade);
-  disc(3, -15, 3.2, 2.2, shade);
-  px(4, -16, 2, 2, MOUSE.pink);
-  px(1, -14, 3, 1, MOUSE.ink);
-  px(-2, -20, 2, 2, MOUSE.eye);
-  px(2, -20, 2, 2, MOUSE.eye);
-  px(-2, -20, 1, 1, '#ffffff');
-  px(2, -20, 1, 1, '#ffffff');
-  px(7, -17, 3, 1, '#ffffff');
-  px(7, -15, 3, 1, '#ffffff');
-
-  // guard armour
-  if (guard) {
-    px(-2, -27, 5, 1, MOUSE.goldDark);
-    px(-1, -28, 3, 1, MOUSE.gold);
-    px(-6, -11, 12, 1, MOUSE.goldDark);
-    px(-6, -10, 12, 1, MOUSE.gold);
-  }
-
-  // halo rides above everything, clear of the ears
-  disc(1, -31, 7.5, 2.6, MOUSE.goldDark);
-  disc(1, -31, 6, 1.8, MOUSE.gold);
-  disc(-2, -31, 2, 0.9, '#ffeab0');
-
-  ctx.restore();
 }
 
 /* ------------------------------------------------------------------ */
