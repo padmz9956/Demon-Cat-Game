@@ -110,19 +110,9 @@ function startRun() {
 
 /** Start button: show the backstory crawl, then run once it ends or is skipped. */
 function beginRun() {
-  if (game.state !== 'title') {
-    startRun();
-    return;
-  }
   game.state = 'intro';
   hide(ui.titleScreen);
-  ui.hud.classList.add('hidden');
-  const crawl = ui.introCrawl;
-  crawl.classList.remove('run');
-  void crawl.offsetWidth;
-  crawl.classList.add('run');
   show(ui.introScreen);
-  canvas.focus();
 }
 
 function endIntro() {
@@ -197,7 +187,7 @@ function hide(el) {
 }
 
 function hideOverlays() {
-  for (const el of [ui.titleScreen, ui.introScreen, ui.powerScreen, ui.clearScreen, ui.overScreen, ui.winScreen, ui.pauseScreen]) {
+  for (const el of [ui.titleScreen, ui.powerScreen, ui.clearScreen, ui.overScreen, ui.winScreen, ui.pauseScreen]) {
     hide(el);
   }
 }
