@@ -22,6 +22,8 @@ const ui = {
   levelName: document.getElementById('levelName'),
   banner: document.getElementById('banner'),
   titleScreen: document.getElementById('titleScreen'),
+  introScreen: document.getElementById('introScreen'),
+  introCrawl: document.getElementById('introCrawl'),
   powerScreen: document.getElementById('powerScreen'),
   clearScreen: document.getElementById('clearScreen'),
   clearTitle: document.getElementById('clearTitle'),
@@ -106,6 +108,29 @@ function startRun() {
   canvas.focus();
 }
 
+/** Start button: show the backstory crawl, then run once it ends or is skipped. */
+function beginRun() {
+  if (game.state !== 'title') {
+    startRun();
+    return;
+  }
+  game.state = 'intro';
+  hide(ui.titleScreen);
+  ui.hud.classList.add('hidden');
+  const crawl = ui.introCrawl;
+  crawl.classList.remove('run');
+  void crawl.offsetWidth;
+  crawl.classList.add('run');
+  show(ui.introScreen);
+  canvas.focus();
+}
+
+function endIntro() {
+  if (game.state !== 'intro') return;
+  hide(ui.introScreen);
+  startRun();
+}
+
 function advanceLevel() {
   if (game.levelIndex + 1 >= LEVELS.length) {
     winRun();
@@ -172,7 +197,7 @@ function hide(el) {
 }
 
 function hideOverlays() {
-  for (const el of [ui.titleScreen, ui.powerScreen, ui.clearScreen, ui.overScreen, ui.winScreen, ui.pauseScreen]) {
+  for (const el of [ui.titleScreen, ui.introScreen, ui.powerScreen, ui.clearScreen, ui.overScreen, ui.winScreen, ui.pauseScreen]) {
     hide(el);
   }
 }
@@ -271,8 +296,10 @@ function handlePadMenu() {
     return;
   }
   if (confirm) {
-    if (game.state === 'title' || game.state === 'gameOver' || game.state === 'victory') startRun();
+    if (game.state === 'title') beginRun();
+    else if (game.state === 'gameOver' || game.state === 'victory') startRun();
     else if (game.state === 'levelClear') advanceLevel();
+    else if (game.state === 'intro') endIntro();
   }
 }
 
@@ -701,8 +728,16 @@ function updateCooldownBar() {
 /* ------------------------------------------------------------------ */
 
 window.addEventListener('keydown', (e) => {
+  if (game.state === 'intro') {
+    if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space' || e.code === 'Escape') {
+      endIntro();
+      e.preventDefault();
+    }
+    return;
+  }
   if (e.code === 'Enter' || e.code === 'NumpadEnter') {
-    if (game.state === 'title' || game.state === 'gameOver' || game.state === 'victory') startRun();
+    if (game.state === 'title') beginRun();
+    else if (game.state === 'gameOver' || game.state === 'victory') startRun();
     else if (game.state === 'levelClear') advanceLevel();
     e.preventDefault();
     return;
@@ -718,7 +753,9 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-document.getElementById('startBtn').addEventListener('click', startRun);
+document.getElementById('startBtn').addEventListener('click', beginRun);
+ui.introScreen.addEventListener('pointerdown', endIntro);
+ui.introCrawl.addEventListener('animationend', endIntro);
 document.getElementById('nextBtn').addEventListener('click', advanceLevel);
 document.getElementById('retryBtn').addEventListener('click', startRun);
 document.getElementById('winBtn').addEventListener('click', startRun);
