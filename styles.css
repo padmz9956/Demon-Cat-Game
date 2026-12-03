@@ -378,3 +378,78 @@ kbd {
   border-radius: 0.8cqw;
   padding: 0.2cqw 1cqw;
 }
+
+/* ---------------- Opening crawl ---------------- */
+
+#introScreen {
+  z-index: 6;
+  padding: 0;
+  background: radial-gradient(ellipse at 50% 130%, #1c1133 0%, #08050f 62%, #020104 100%);
+}
+
+.intro-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  perspective: 55cqw;
+  perspective-origin: 50% 18%;
+  mask-image: linear-gradient(to top, #000 0 50%, transparent 92%);
+  -webkit-mask-image: linear-gradient(to top, #000 0 50%, transparent 92%);
+}
+
+.intro-crawl {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 66cqw;
+  margin-left: -33cqw;
+  text-align: center;
+  color: #ffd166;
+  font-size: 3.1cqw;
+  line-height: 1.6;
+  letter-spacing: 0.05em;
+  font-weight: 700;
+  transform-origin: 50% 0;
+  transform: rotateX(34deg) translateY(8%);
+  opacity: 0;
+}
+.intro-crawl p { margin: 0 0 2.6cqw; text-wrap: pretty; }
+.intro-crawl .crawl-title {
+  font-size: 7.4cqw;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #ffe28a;
+  text-shadow: 0 0 3cqw rgba(255, 209, 102, 0.4);
+}
+.intro-crawl .crawl-sub {
+  margin-bottom: 4.4cqw;
+  font-size: 3.2cqw;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #ff9fbf;
+}
+.intro-crawl.run { animation: crawlUp 30s linear forwards; }
+
+@keyframes crawlUp {
+  0% { transform: rotateX(34deg) translateY(8%); opacity: 0; }
+  5% { opacity: 1; }
+  92% { opacity: 1; }
+  100% { transform: rotateX(34deg) translateY(-245%); opacity: 0; }
+}
+
+.intro-skip {
+  position: absolute;
+  left: 50%;
+  bottom: 2.6cqw;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 0.9cqw 2.2cqw;
+  border-radius: 99px;
+  background: rgba(8, 5, 16, 0.88);
+  border: 0.35cqw solid #3d2c59;
+  font-size: 2.2cqw;
+  letter-spacing: 0.1em;
+  color: #cdbfe6;
+  white-space: nowrap;
+  pointer-events: none;
+}
