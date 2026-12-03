@@ -7,6 +7,7 @@ const MOUSE = {
   pink: '#ffb3c6',
   gold: '#ffd166',
   goldDark: '#c99433',
+  goldLight: '#fff0b8',
   robe: '#e7dcff',
   eye: '#54406b',
 };
@@ -40,7 +41,7 @@ export function drawMouse(ctx, e, time) {
   ctx.translate(cx, feet - bob);
   if (e.dir < 0) ctx.scale(-1, 1);
 
-  // flyer wings: an outlined feather wing that beats between two heights
+  // wings: flyers beat a big feather wing, everyone else folds a small pair
   if (flying) {
     const wy = flap ? -28 : -20;
     pixel(ctx, -15, wy, 3, 1, pal.ink);
@@ -55,6 +56,16 @@ export function drawMouse(ctx, e, time) {
     pixel(ctx, -14, wy + 3, 5, 1, pal.shade);
     pixel(ctx, -13, wy + 4, 5, 1, pal.shade);
     pixel(ctx, -11, wy + 5, 4, 1, pal.shade);
+  } else {
+    // folded pair: two small feather fans tucked behind the shoulders
+    pixel(ctx, -9, -13, 3, 1, pal.ink);
+    pixel(ctx, -11, -12, 4, 1, pal.ink);
+    pixel(ctx, -10, -11, 3, 1, pal.ink);
+    pixel(ctx, -10, -12, 2, 1, pal.fur);
+    pixel(ctx, 7, -13, 3, 1, pal.ink);
+    pixel(ctx, 8, -12, 4, 1, pal.ink);
+    pixel(ctx, 7, -11, 3, 1, pal.ink);
+    pixel(ctx, 8, -12, 2, 1, pal.fur);
   }
 
   // tail
@@ -110,12 +121,15 @@ export function drawMouse(ctx, e, time) {
     pixel(ctx, -1, -26, 1, 1, pal.gold);
   }
 
-  // halo: a gold arc floating clear of the ears
-  pixel(ctx, -3, -35, 9, 1, pal.gold);
-  pixel(ctx, -6, -34, 4, 1, pal.gold);
-  pixel(ctx, 5, -34, 4, 1, pal.gold);
-  pixel(ctx, -7, -33, 2, 1, pal.gold);
-  pixel(ctx, 7, -33, 2, 1, pal.gold);
+  // halo: a gold ring seen at an angle, lit along the top and darker underneath
+  pixel(ctx, -4, -36, 11, 1, pal.goldLight);
+  pixel(ctx, -5, -35, 2, 1, pal.gold);
+  pixel(ctx, 6, -35, 2, 1, pal.gold);
+  pixel(ctx, -6, -34, 2, 1, pal.gold);
+  pixel(ctx, 6, -34, 2, 1, pal.gold);
+  pixel(ctx, -5, -33, 2, 1, pal.goldDark);
+  pixel(ctx, 5, -33, 2, 1, pal.goldDark);
+  pixel(ctx, -4, -32, 11, 1, pal.goldDark);
 
   ctx.restore();
 }

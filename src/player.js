@@ -1,4 +1,4 @@
-import { moveX, moveY } from './world.js';
+import { TILE, moveX, moveY, isFloor } from './world.js';
 
 const ACCEL = 0.55;
 const AIR_ACCEL = 0.36;
@@ -88,6 +88,22 @@ export class Player {
     moveX(level, this, this.vx);
     this.grounded = false;
     moveY(level, this, this.vy);
+    // Standing still sinks a fraction of a pixel per tick before moveY snaps back,
+    // so `grounded` used to flicker and report a landing every other tick. Probe
+    // the floor just under the feet to keep it steady.
+    if (!this.grounded && this.vy >= 0) {
+      const row = Math.floor((this.y + this.h + 1) / TILE);
+      const c0 = Math.floor((this.x + 1) / TILE);
+      const c1 = Math.floor((this.x + this.w - 2) / TILE);
+      for (let c = c0; c <= c1; c++) {
+        if (isFloor(level, c, row)) {
+          this.y = row * TILE - this.h;
+          this.vy = 0;
+          this.grounded = true;
+          break;
+        }
+      }
+    }
 
     this.justLanded = this.grounded && !wasGrounded;
     if (this.grounded) {
