@@ -6,6 +6,10 @@
   "description": "A 32-bit style side-scrolling platformer: a demon cat stomps heavenly mice through the rooms of a house and swaps roguelike powers.",
   "scripts": {
     "dev": "node server.mjs",
-    "start": "node server.mjs"
+    "start": "node server.mjs",
+    "bake": "node tools/bake-cat-sheet.mjs"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "^1.2.1"
   }
 }
