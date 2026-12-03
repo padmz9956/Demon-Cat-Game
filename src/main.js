@@ -238,6 +238,28 @@ function choosePower(takeNew) {
   canvas.focus();
 }
 
+/** Xbox controller: A confirms through the menus, B takes the new power, Start pauses. */
+function handlePadMenu() {
+  const pause = input.menuWasPressed('pause');
+  const confirm = input.menuWasPressed('confirm');
+  const cancel = input.menuWasPressed('cancel');
+  input.endMenu();
+
+  if (pause) {
+    togglePause();
+    return;
+  }
+  if (game.state === 'powerChoice') {
+    if (confirm) choosePower(false);
+    else if (cancel) choosePower(true);
+    return;
+  }
+  if (confirm) {
+    if (game.state === 'title' || game.state === 'gameOver' || game.state === 'victory') startRun();
+    else if (game.state === 'levelClear') advanceLevel();
+  }
+}
+
 function togglePause() {
   if (game.state === 'playing') {
     game.state = 'paused';
@@ -622,6 +644,9 @@ let lastTime = performance.now();
 function frame(now) {
   const delta = Math.min(now - lastTime, 100);
   lastTime = now;
+
+  input.poll();
+  handlePadMenu();
 
   if (game.state === 'playing') {
     accumulator += delta;

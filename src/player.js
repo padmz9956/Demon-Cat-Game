@@ -9,6 +9,7 @@ const MAX_FALL = 10;
 const JUMP_VEL = -7.6;
 const COYOTE = 7;
 const BUFFER = 8;
+// Ticks the hurt frame holds after a hit (~0.23s at 60fps).
 const HURT_TICKS = 14;
 
 export class Player {

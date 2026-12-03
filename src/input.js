@@ -8,45 +8,119 @@ const MAP = {
   Space: 'jump',
   KeyZ: 'jump',
   KeyX: 'attack',
-  KeyJ: 'attack',
+  KeyE: 'attack',
   KeyK: 'attack',
 };
 
+// Xbox-style gamepad (Standard Gamepad layout): A jumps, X fires the power,
+// Start pauses, d-pad and the left stick steer.
+const PAD_BUTTONS = {
+  0: 'jump', // A
+  2: 'attack', // X
+  12: 'jump', // d-pad up
+  14: 'left', // d-pad left
+  15: 'right', // d-pad right
+};
+const STICK_DEADZONE = 0.5;
+
 export class Input {
   constructor() {
-    this.down = new Set();
+    this.keys = new Set();
     this.pressed = new Set();
+    this.padDown = new Set();
+    this.padPressed = new Set();
+    this.padPrev = new Set();
+    this.menu = new Set();
+    this.padPrevMenu = { confirm: false, cancel: false, pause: false };
+    this.padConnected = false;
 
     window.addEventListener('keydown', (e) => {
       const action = MAP[e.code];
       if (!action) return;
       if (!e.repeat) this.pressed.add(action);
-      this.down.add(action);
+      this.keys.add(action);
       e.preventDefault();
     });
 
     window.addEventListener('keyup', (e) => {
       const action = MAP[e.code];
       if (!action) return;
-      this.down.delete(action);
+      this.keys.delete(action);
       e.preventDefault();
     });
 
     window.addEventListener('blur', () => {
-      this.down.clear();
+      this.keys.clear();
       this.pressed.clear();
+      this.padDown.clear();
+      this.padPressed.clear();
+      this.padPrev.clear();
     });
   }
 
+  /** Read the first connected gamepad and merge it into the key state. */
+  poll() {
+    const list =
+      typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : [];
+    let pad = null;
+    for (const p of list) {
+      if (p && p.connected) {
+        pad = p;
+        break;
+      }
+    }
+    this.padConnected = !!pad;
+
+    const held = new Set();
+    const nowMenu = { confirm: false, cancel: false, pause: false };
+    if (pad) {
+      for (const index of Object.keys(PAD_BUTTONS)) {
+        const button = pad.buttons[index];
+        if (button && button.pressed) held.add(PAD_BUTTONS[index]);
+      }
+      nowMenu.confirm = !!(pad.buttons[0] && pad.buttons[0].pressed);
+      nowMenu.cancel = !!(pad.buttons[1] && pad.buttons[1].pressed);
+      nowMenu.pause = !!(pad.buttons[9] && pad.buttons[9].pressed);
+
+      const ax = pad.axes[0] || 0;
+      const ay = pad.axes[1] || 0;
+      if (ax < -STICK_DEADZONE) held.add('left');
+      if (ax > STICK_DEADZONE) held.add('right');
+      if (ay < -STICK_DEADZONE) held.add('jump');
+    }
+
+    for (const action of held) {
+      if (!this.padPrev.has(action)) this.padPressed.add(action);
+    }
+    this.padPrev = held;
+    this.padDown = held;
+
+    for (const name of ['confirm', 'cancel', 'pause']) {
+      if (nowMenu[name] && !this.padPrevMenu[name]) this.menu.add(name);
+    }
+    this.padPrevMenu = nowMenu;
+  }
+
   isDown(action) {
-    return this.down.has(action);
+    return this.keys.has(action) || this.padDown.has(action);
   }
 
   wasPressed(action) {
-    return this.pressed.has(action);
+    return this.pressed.has(action) || this.padPressed.has(action);
+  }
+
+  menuWasPressed(name) {
+    return this.menu.has(name);
+  }
+
+  /** Menu presses are one-shot: drop them whether or not the game stepped. */
+  endMenu() {
+    this.menu.clear();
   }
 
   endStep() {
     this.pressed.clear();
+    this.padPressed.clear();
+    this.menu.clear();
   }
 }
