@@ -33,5 +33,5 @@ export const CAT_FRAME_SPECS = [
   { name: 'bubble', power: 'bubble', player: { attackFlash: 7 } },
   { name: 'beam', power: 'beam', player: { attackFlash: 8 } },
   { name: 'hairball', power: 'hairball', player: { attackFlash: 6 } },
-  { name: 'hurt', power: 'claw', player: { hurtTimer: 14, invuln: 99 } },
+  { name: 'hurt', power: 'claw', player: { hurtTimer: 18, invuln: 99 } },
 ];
