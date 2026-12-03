@@ -12,7 +12,6 @@ const CAT = {
   creamShade: '#e0b981',
   freckle: '#c68a54',
   pink: '#f0a0ac',
-  white: '#fffdf5',
   iris: '#4ccb5f',
   irisLight: '#9df0a6',
   irisRim: '#1d6d31',
@@ -34,15 +33,15 @@ function attackPose(power, k) {
   const punch = Math.sin(Math.min(1, k * 1.6) * Math.PI);
   switch (power) {
     case 'claw':
-      return { dx: punch * 3.2, dy: -punch * 1.4, crouch: punch * 0.35, lean: punch * 2.2, paw: punch };
+      return { dx: punch * 3.2, dy: -punch * 1.4, crouch: punch * 0.35, lean: punch * 2.2 };
     case 'yarn':
-      return { dx: punch * 0.4, dy: punch * 2.6, crouch: punch * 1.1, lean: -punch * 1.6, paw: punch * 0.4 };
+      return { dx: punch * 0.4, dy: punch * 2.6, crouch: punch * 1.1, lean: -punch * 1.6 };
     case 'static':
       return { dx: 0, dy: -punch * 2.2, crouch: 0, lean: 0, puff: punch };
     case 'bubble':
-      return { dx: -punch * 0.8, dy: -punch * 1.2, crouch: 0, lean: -punch * 1.2, paw: punch * 0.9 };
+      return { dx: -punch * 0.8, dy: -punch * 1.2, crouch: 0, lean: -punch * 1.2 };
     case 'beam':
-      return { dx: punch * 1.4, dy: punch * 0.4, crouch: 0, lean: punch * 1.2, aim: punch };
+      return { dx: punch * 1.4, dy: punch * 0.4, crouch: 0, lean: punch * 1.2 };
     case 'hairball':
       return { dx: punch * 1.1, dy: punch * 2.4, crouch: punch * 0.9, lean: -punch * 1.4, hack: punch };
     default:
@@ -51,7 +50,7 @@ function attackPose(power, k) {
 }
 
 /** Per-power flourish drawn over the cat while it attacks. */
-function drawPowerFlourish(ctx, power, k, pose, hx, hy, game) {
+function drawPowerFlourish(ctx, power, k, hx, hy, game) {
   const fade = Math.max(0, 1 - k);
   if (k <= 0) return;
 
@@ -230,7 +229,7 @@ export function drawPlayer(ctx, p, game) {
       -CAT_SHEET.anchorX, -CAT_SHEET.anchorY, CAT_SHEET.cellW, CAT_SHEET.cellH,
     );
     if (!game.noFlourish) {
-      drawPowerFlourish(ctx, game.power, attack, pose, 5 + pose.lean * 2, -18, game);
+      drawPowerFlourish(ctx, game.power, attack, 5 + pose.lean * 2, -18, game);
     }
     ctx.restore();
     return;
@@ -552,7 +551,7 @@ export function drawPlayer(ctx, p, game) {
   ctx.stroke();
 
   // each power gets its own attack pose and flourish
-  if (!game.noFlourish) drawPowerFlourish(ctx, game.power, attack, pose, hx, hy, game);
+  if (!game.noFlourish) drawPowerFlourish(ctx, game.power, attack, hx, hy, game);
 
   ctx.restore();
 }
