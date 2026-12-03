@@ -7,6 +7,9 @@ const MAX_SPEED = 2.75;
 const GRAVITY = 0.46;
 const MAX_FALL = 10;
 const JUMP_VEL = -7.6;
+const AIR_JUMP_VEL = -6.4;
+// Ticks after a jump tap in which a second tap counts as the double jump (~0.4s).
+const DOUBLE_JUMP_WINDOW = 24;
 const COYOTE = 7;
 const BUFFER = 8;
 // Ticks the hurt frame holds after a hit (~0.23s at 60fps).
@@ -24,6 +27,9 @@ export class Player {
     this.grounded = false;
     this.coyote = 0;
     this.buffer = 0;
+    this.airJumps = 1;
+    this.jumpWindow = 0;
+    this.jumpCut = false;
     this.anim = 0;
     this.squash = 0;
     this.justLanded = false;
@@ -52,6 +58,7 @@ export class Player {
 
     this.coyote = this.grounded ? COYOTE : Math.max(0, this.coyote - 1);
     this.buffer = inp.jumpPressed ? BUFFER : Math.max(0, this.buffer - 1);
+    this.jumpWindow = Math.max(0, this.jumpWindow - 1);
 
     if (this.buffer > 0 && this.coyote > 0) {
       this.vy = JUMP_VEL;
@@ -59,9 +66,21 @@ export class Player {
       this.coyote = 0;
       this.buffer = 0;
       this.squash = 1;
+      this.airJumps = 1;
+      this.jumpWindow = DOUBLE_JUMP_WINDOW;
+      this.jumpCut = true;
+    } else if (inp.jumpPressed && this.jumpWindow > 0 && this.airJumps > 0) {
+      // A second tap right after the jump: one extra hop in mid-air.
+      this.vy = AIR_JUMP_VEL;
+      this.grounded = false;
+      this.buffer = 0;
+      this.squash = 1;
+      this.airJumps = 0;
+      this.jumpWindow = DOUBLE_JUMP_WINDOW;
+      this.jumpCut = false;
     }
 
-    if (!inp.jump && this.vy < -2.2) this.vy = -2.2;
+    if (!inp.jump && this.jumpCut && this.vy < -2.2) this.vy = -2.2;
 
     this.vy = Math.min(this.vy + GRAVITY, MAX_FALL);
 
@@ -71,6 +90,11 @@ export class Player {
     moveY(level, this, this.vy);
 
     this.justLanded = this.grounded && !wasGrounded;
+    if (this.grounded) {
+      this.airJumps = 1;
+      this.jumpWindow = 0;
+      this.jumpCut = false;
+    }
     if (this.grounded) this.anim += Math.abs(this.vx) * 0.17 + 0.02;
     else this.anim += 0.05;
 
