@@ -437,6 +437,71 @@ function roomTheme() {
   return { length: at(16), events };
 }
 
+/** The living room's lounge loop: 16 swung beats at 112 bpm in C. */
+function livingTheme() {
+  const beat = 60 / 112;
+  const events = [];
+  const at = (beats) => beats * beat;
+  // The offbeats land a little late, so the room shuffles rather than marches.
+  const swing = (beats) => at(beats + (beats % 1 === 0.5 ? 0.09 : 0));
+
+  const bars = [
+    { root: 48, tones: [60, 64, 67, 71] }, // C major 7
+    { root: 45, tones: [57, 60, 64, 67] }, // A minor 7
+    { root: 50, tones: [62, 65, 69, 72] }, // D minor 7
+    { root: 43, tones: [55, 59, 62, 65] }, // G 7, the turn home
+  ];
+
+  // A soft string pad: one long swell per bar keeps the room furnished.
+  bars.forEach((bar, b) => {
+    for (const midi of bar.tones.slice(0, 3)) {
+      events.push({ at: at(b * 4), play: (t) => strings(t, midi, beat * 3.9, 0.035, 1200, 0.5) });
+    }
+  });
+
+  // A walking bass on the beat, stepping a fifth and an octave between roots.
+  const walk = [0, 7, 12, 7];
+  bars.forEach((bar, b) => {
+    walk.forEach((step, i) => {
+      events.push({ at: at(b * 4 + i), play: (t) => bass(t, bar.root + step - 12, beat * 0.85, 0.11) });
+    });
+  });
+
+  // Swung chord strums: the pluck arpeggio answers between the bass notes.
+  const arp = [0, 2, 1, 3, 2, 1, 3, 0];
+  bars.forEach((bar, b) => {
+    for (let i = 0; i < 8; i++) {
+      const midi = bar.tones[arp[i]] + 12;
+      events.push({ at: swing(b * 4 + i * 0.5), play: (t) => pluck(t, midi, beat * 0.24, 0.06) });
+    }
+  });
+
+  // Brushes: a soft swish on every beat, a snare on two and four, and a
+  // quiet hat on each swung offbeat.
+  for (let b = 0; b < 16; b++) {
+    events.push({ at: at(b), play: (t) => drum(t, 0.045, 0.13, 2600, 1400, 'lowpass') });
+    if (b % 4 === 1 || b % 4 === 3) {
+      events.push({ at: at(b), play: (t) => drum(t, 0.07, 0.12, 1900, 700, 'bandpass') });
+    }
+    events.push({ at: swing(b + 0.5), play: (t) => drum(t, 0.022, 0.05, 8000, 6500, 'highpass') });
+  }
+
+  // The melody: an easy brass line that leans on the sevenths under it.
+  const line = [
+    [0, 71, 0.9], [1, 72, 0.9], [2, 71, 1.4], [3.5, 67, 0.4],
+    [4, 69, 2.2], [7, 71, 0.9],
+    [8, 72, 0.9], [9, 74, 0.9], [10, 72, 1.4], [11.5, 69, 0.4],
+    [12, 71, 1.4], [13, 67, 0.9], [14, 59, 1.6],
+  ];
+  for (const [beatAt, midi, beats] of line) {
+    const start = swing(beatAt);
+    events.push({ at: start, play: (t) => brass(t, midi, beats * beat * 0.95, 0.075) });
+    events.push({ at: start, play: (t) => pluck(t, midi - 12, beats * beat, 0.04) });
+  }
+
+  return { length: at(16), events };
+}
+
 /** The boss fight loop: 16 beats at 168 bpm in D minor, all drive. */
 function bossTheme() {
   const beat = 60 / 168;
@@ -496,7 +561,7 @@ function bossTheme() {
   return { length: at(16), events };
 }
 
-const TRACKS = { title: titleTheme, kitchen: roomTheme, boss: bossTheme };
+const TRACKS = { title: titleTheme, kitchen: roomTheme, living: livingTheme, boss: bossTheme };
 
 /** Queue whole loops of the current tune up to the lookahead. */
 function pumpMusic() {
