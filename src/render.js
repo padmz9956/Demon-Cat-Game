@@ -33,6 +33,8 @@ export function drawWorld(ctx, game) {
   drawGoal(ctx, level, game.time);
   drawPickups(ctx, game);
   for (const e of game.enemies) if (!e.dead) drawMouse(ctx, e, game.time);
+  if (game.boss) drawBoss(ctx, game.boss, game.time);
+  drawCheeses(ctx, game);
   drawProjectiles(ctx, game);
   if (game.player) drawPlayer(ctx, game.player, game);
   drawParticles(ctx, game);
@@ -604,6 +606,47 @@ function drawPickups(ctx, game) {
       }
       ctx.restore();
     }
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Boss                                                               */
+/* ------------------------------------------------------------------ */
+
+function drawBoss(ctx, boss, time) {
+  const cx = Math.round(boss.x + boss.w / 2);
+  const feet = Math.round(boss.y + boss.h);
+
+  // Holy light around the wings, so the dive reads as coming into reach.
+  const glow = ctx.createRadialGradient(cx, feet - 22, 4, cx, feet - 22, 48);
+  glow.addColorStop(0, 'rgba(255,240,190,0.32)');
+  glow.addColorStop(1, 'rgba(255,240,190,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(cx - 48, feet - 70, 96, 96);
+
+  // Twice the size of a mouse, drawn around its centre so the mirror is exact.
+  ctx.save();
+  ctx.translate(cx, feet);
+  ctx.scale(2 * (boss.dir < 0 ? -1 : 1), 2);
+  drawMouse(
+    ctx,
+    { x: -boss.w / 4, y: -boss.h / 2, w: boss.w / 2, h: boss.h / 2, type: 'flyer', dir: 1, seed: 2.4, flash: boss.flash },
+    time
+  );
+  ctx.restore();
+}
+
+function drawCheeses(ctx, game) {
+  for (const ch of game.cheeses) {
+    const x = Math.round(ch.x);
+    const y = Math.round(ch.y);
+    poly(ctx, [[x, y + 8], [x + 5, y], [x + 10, y + 1], [x + 10, y + 8]], '#ffd166', '#7a4d12', 1.2);
+    ctx.fillStyle = '#e2a22e';
+    ctx.fillRect(x + 2, y + 4, 2, 2);
+    ctx.fillRect(x + 6, y + 2, 1, 1);
+    ctx.fillRect(x + 7, y + 5, 2, 1);
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.fillRect(x + 1, y + 2, 2, 1);
   }
 }
 
