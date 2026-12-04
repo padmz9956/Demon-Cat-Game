@@ -23,12 +23,18 @@ export function unlockAudio() {
     master.connect(created.destination);
     // ctx and out are set together, so a set ctx always has a master to play into.
     noiseBuffer = whiteNoise(created);
+    const musicBus = created.createGain();
+    musicBus.gain.value = MUSIC_GAIN;
+    musicBus.connect(master);
+    musicGain = musicBus;
     ctx = created;
     out = master;
     wake();
   } catch {
     // A throw happens before ctx is set, so playSfx simply stays silent.
   }
+  // A tune asked for before the gesture starts the moment the context exists.
+  if (wantedMusic) playMusic(wantedMusic);
 }
 
 // Suspended contexts resume on the next gesture; a refusal is ignored rather
@@ -173,4 +179,286 @@ export function playSfx(name) {
   } catch {
     // A refused node stays silent; it never stops the game loop.
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* Music                                                              */
+/* ------------------------------------------------------------------ */
+
+// Two short loops from the same oscillators: an orchestral theme for the
+// title and the opening crawl, and a room tune that starts with the run. A
+// timer queues each loop slightly ahead of the audio clock, so the loop
+// points never gap, and nothing here can stall the game loop.
+
+const MUSIC_GAIN = 0.3;
+const MUSIC_LOOKAHEAD = 0.6;
+
+let musicGain = null;
+let music = null;
+let wantedMusic = null;
+let musicTimer = 0;
+
+/** Hz of a MIDI note number, so the tunes below read as notes. */
+const hz = (midi) => 440 * Math.pow(2, (midi - 69) / 12);
+
+/** Bowed strings: two detuned saws under a low-pass, swelling in and out. */
+function strings(t, midi, dur, gain, cutoff = 1600, attack = 0.12) {
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = cutoff;
+  const amp = ctx.createGain();
+  const end = t + dur;
+  amp.gain.setValueAtTime(0.0001, t);
+  amp.gain.linearRampToValueAtTime(gain, t + attack);
+  amp.gain.setValueAtTime(gain, Math.max(t + attack, end - 0.1));
+  amp.gain.exponentialRampToValueAtTime(0.0001, end + 0.22);
+  filter.connect(amp).connect(musicGain);
+  for (const cents of [-7, 7]) {
+    const osc = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.value = hz(midi);
+    osc.detune.value = cents;
+    osc.connect(filter);
+    osc.start(t);
+    osc.stop(end + 0.26);
+  }
+}
+
+/** A brass stab: a square whose low-pass shuts as the note falls away. */
+function brass(t, midi, dur, gain = 0.12) {
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(3000, t);
+  filter.frequency.exponentialRampToValueAtTime(900, t + dur);
+  const amp = ctx.createGain();
+  amp.gain.setValueAtTime(0.0001, t);
+  amp.gain.linearRampToValueAtTime(gain, t + 0.02);
+  amp.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  filter.connect(amp).connect(musicGain);
+  const osc = ctx.createOscillator();
+  osc.type = 'square';
+  osc.frequency.value = hz(midi);
+  osc.connect(filter);
+  osc.start(t);
+  osc.stop(t + dur + 0.02);
+}
+
+/** A bright pluck, for the room tune's arpeggio. */
+function pluck(t, midi, dur, gain) {
+  const amp = ctx.createGain();
+  amp.gain.setValueAtTime(0.0001, t);
+  amp.gain.linearRampToValueAtTime(gain, t + 0.01);
+  amp.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  amp.connect(musicGain);
+  const osc = ctx.createOscillator();
+  osc.type = 'triangle';
+  osc.frequency.value = hz(midi);
+  osc.connect(amp);
+  osc.start(t);
+  osc.stop(t + dur + 0.02);
+}
+
+/** The room tune's walking bass: a saw under a fixed low-pass. */
+function bass(t, midi, dur, gain) {
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = 620;
+  const amp = ctx.createGain();
+  amp.gain.setValueAtTime(0.0001, t);
+  amp.gain.linearRampToValueAtTime(gain, t + 0.015);
+  amp.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  filter.connect(amp).connect(musicGain);
+  const osc = ctx.createOscillator();
+  osc.type = 'sawtooth';
+  osc.frequency.value = hz(midi);
+  osc.connect(filter);
+  osc.start(t);
+  osc.stop(t + dur + 0.02);
+}
+
+/** A hit of filtered noise: the kit's snare and hats, the drum's body. */
+function drum(t, gain, dur, freq, sweep, filter) {
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuffer;
+  const biquad = ctx.createBiquadFilter();
+  biquad.type = filter;
+  biquad.frequency.setValueAtTime(freq, t);
+  biquad.frequency.exponentialRampToValueAtTime(Math.max(40, sweep), t + dur);
+  const amp = ctx.createGain();
+  amp.gain.setValueAtTime(gain, t);
+  amp.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(biquad).connect(amp).connect(musicGain);
+  src.start(t);
+  src.stop(t + dur + 0.02);
+}
+
+/** The kettle drum: a sine falling to pitch over a low thump. */
+function timpani(t, midi, gain) {
+  const osc = ctx.createOscillator();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(hz(midi) * 1.6, t);
+  osc.frequency.exponentialRampToValueAtTime(hz(midi), t + 0.09);
+  const amp = ctx.createGain();
+  amp.gain.setValueAtTime(0.0001, t);
+  amp.gain.linearRampToValueAtTime(gain, t + 0.008);
+  amp.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
+  osc.connect(amp).connect(musicGain);
+  osc.start(t);
+  osc.stop(t + 0.6);
+  drum(t, gain * 0.5, 0.16, 240, 70, 'lowpass');
+}
+
+/** The room tune's kick: a sine dropping below the bass. */
+function kick(t, gain) {
+  const osc = ctx.createOscillator();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(150, t);
+  osc.frequency.exponentialRampToValueAtTime(46, t + 0.13);
+  const amp = ctx.createGain();
+  amp.gain.setValueAtTime(gain, t);
+  amp.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+  osc.connect(amp).connect(musicGain);
+  osc.start(t);
+  osc.stop(t + 0.18);
+}
+
+/** The title's orchestral loop: 16 beats at 84 bpm in D minor. */
+function titleTheme() {
+  const beat = 60 / 84;
+  const events = [];
+  const at = (beats) => beats * beat;
+
+  const bars = [
+    { root: 38, chord: [62, 65, 69] }, // D minor
+    { root: 34, chord: [58, 62, 65] }, // B flat
+    { root: 41, chord: [57, 60, 65] }, // F
+    { root: 33, chord: [57, 61, 64] }, // A, the major turn home
+  ];
+
+  bars.forEach((bar, i) => {
+    const start = at(i * 4);
+    events.push({ at: start, play: (t) => strings(t, bar.root, beat * 3.7, 0.14, 520, 0.1) });
+    for (const midi of bar.chord) {
+      events.push({ at: start + 0.03, play: (t) => strings(t, midi, beat * 3.5, 0.06, 1900, 0.24) });
+    }
+  });
+
+  // Kettle drums: a boom on the downbeat, small rolls carrying into the next bar.
+  events.push({ at: 0, play: (t) => timpani(t, 38, 0.4) });
+  for (let i = 0; i < 4; i++) {
+    events.push({ at: at(2.4 + i * 0.18), play: (t) => timpani(t, 38, 0.1 + i * 0.04) });
+  }
+  events.push({ at: at(4), play: (t) => timpani(t, 34, 0.3) });
+  events.push({ at: at(8), play: (t) => timpani(t, 41, 0.34) });
+  events.push({ at: at(12), play: (t) => timpani(t, 33, 0.34) });
+  for (let i = 0; i < 3; i++) {
+    events.push({ at: at(14 + i * 0.22), play: (t) => timpani(t, 33, 0.12 + i * 0.06) });
+  }
+
+  // A brass line climbing over the four chords.
+  const line = [
+    [0, 69, 1.4], [1.5, 65, 0.8], [2.5, 64, 1.2],
+    [4, 62, 1.4], [5.5, 65, 0.8], [6.5, 67, 1.2],
+    [8, 69, 1.4], [9.5, 72, 0.8], [10.5, 70, 1.2],
+    [12, 69, 1], [13, 73, 1], [14, 76, 1.8],
+  ];
+  for (const [beatAt, midi, beats] of line) {
+    events.push({ at: at(beatAt), play: (t) => brass(t, midi, beats * beat * 0.95, 0.12) });
+    events.push({ at: at(beatAt), play: (t) => strings(t, midi - 12, beats * beat, 0.045, 2300, 0.05) });
+  }
+
+  return { length: at(16), events };
+}
+
+/** The kitchen loop: 16 beats at 132 bpm in A minor over a small kit. */
+function roomTheme() {
+  const beat = 60 / 132;
+  const events = [];
+  const at = (beats) => beats * beat;
+
+  const bars = [
+    { root: 45, tones: [57, 60, 64] }, // A minor
+    { root: 41, tones: [57, 60, 65] }, // F
+    { root: 48, tones: [55, 60, 64] }, // C
+    { root: 43, tones: [55, 59, 62] }, // G
+  ];
+  const arp = [0, 1, 2, 1, 0, 2, 1, 2];
+
+  bars.forEach((bar, b) => {
+    for (let i = 0; i < 8; i++) {
+      const start = at(b * 4 + i * 0.5);
+      const root = i % 2 ? bar.root + 12 : bar.root;
+      events.push({ at: start, play: (t) => bass(t, root, beat * 0.42, 0.1) });
+      const midi = bar.tones[arp[i]] + 12;
+      events.push({ at: start, play: (t) => pluck(t, midi, 0.15, 0.075) });
+    }
+  });
+
+  // Kit: kick on the beat, snare on two and four, hats between.
+  for (let b = 0; b < 16; b++) {
+    if (b % 2 === 0) events.push({ at: at(b), play: (t) => kick(t, 0.22) });
+    if (b % 4 === 1 || b % 4 === 3) {
+      events.push({ at: at(b), play: (t) => drum(t, 0.09, 0.11, 2400, 900, 'bandpass') });
+    }
+    events.push({ at: at(b + 0.5), play: (t) => drum(t, 0.035, 0.04, 7000, 5000, 'highpass') });
+  }
+
+  // A syncopated hook over the chords.
+  const hook = [
+    [0, 69, 0.45], [0.5, 72, 0.45], [1, 76, 0.9], [2, 74, 0.45], [2.5, 72, 0.45], [3, 69, 0.9],
+    [4, 65, 0.45], [4.5, 69, 0.45], [5, 72, 0.9], [6, 69, 0.9], [7, 65, 0.9],
+    [8, 67, 0.45], [8.5, 72, 0.45], [9, 76, 0.9], [10, 79, 0.9], [11, 76, 0.9],
+    [12, 74, 0.45], [12.5, 71, 0.45], [13, 67, 0.9], [14, 74, 1.5],
+  ];
+  for (const [beatAt, midi, beats] of hook) {
+    events.push({ at: at(beatAt), play: (t) => brass(t, midi, beats * beat * 0.9, 0.085) });
+  }
+
+  return { length: at(16), events };
+}
+
+const TRACKS = { title: titleTheme, kitchen: roomTheme };
+
+/** Queue whole loops of the current tune up to the lookahead. */
+function pumpMusic() {
+  if (!ctx || !music) return;
+  // A backgrounded tab leaves the clock behind; skip to now rather than pile
+  // up a burst of loops that would all sound at once.
+  if (music.nextLoopAt < ctx.currentTime - 0.25) music.nextLoopAt = ctx.currentTime + 0.05;
+  let guard = 0;
+  while (music.nextLoopAt < ctx.currentTime + MUSIC_LOOKAHEAD && guard < 4) {
+    const loopStart = music.nextLoopAt;
+    for (const ev of music.events) {
+      try {
+        ev.play(loopStart + ev.at);
+      } catch {
+        // A refused note is dropped; the rest of the tune keeps going.
+      }
+    }
+    music.nextLoopAt += music.length;
+    guard += 1;
+  }
+}
+
+/** Stop queueing loops; notes already scheduled ring out. */
+function haltMusic() {
+  if (musicTimer) {
+    clearInterval(musicTimer);
+    musicTimer = 0;
+  }
+  music = null;
+}
+
+/** Switch to a looping tune, or hold it until the first gesture wakes audio. */
+export function playMusic(name) {
+  wantedMusic = name;
+  if (!ctx) return;
+  if (music && music.name === name) return;
+  haltMusic();
+  const build = TRACKS[name];
+  if (!build) return;
+  const tune = build();
+  music = { name, length: tune.length, events: tune.events, nextLoopAt: ctx.currentTime + 0.16 };
+  pumpMusic();
+  musicTimer = setInterval(pumpMusic, 90);
 }
