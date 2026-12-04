@@ -157,45 +157,8 @@ canvas#game {
 
 /* ---------------- Boss health ---------------- */
 
-.boss-hud {
-  position: absolute;
-  top: 3.2cqw;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 1.6cqw;
-  padding: 0.8cqw 1.8cqw;
-  border-radius: 99px;
-  background: rgba(20, 12, 34, 0.78);
-  border: 0.6cqw solid #8a6ab0;
-  pointer-events: none;
-}
-.boss-hud.hidden { display: none; }
-
-.boss-name {
-  font-size: 2.6cqw;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: #ffd166;
-  white-space: nowrap;
-}
-
-.boss-track {
-  width: 36cqw;
-  height: 1.9cqw;
-  border-radius: 99px;
-  background: rgba(255, 255, 255, 0.16);
-  overflow: hidden;
-}
-.boss-track i {
-  display: block;
-  height: 100%;
-  width: 100%;
-  background: linear-gradient(90deg, #ff8fa3, #ffd166);
-  transition: width 120ms ease;
-}
+/* The boss health rides above the boss in the game world, drawn in render.js,
+   so it never covers the HUD icons or the play area. */
 
 /* ---------------- Banner ---------------- */
 
