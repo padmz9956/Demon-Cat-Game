@@ -6,7 +6,7 @@ import { Enemy } from './enemies.js';
 import { Boss } from './boss.js';
 import { POWERS, randomPower, firePower } from './powers.js';
 import { drawWorld } from './render.js';
-import { unlockAudio, playSfx, playMusic } from './audio.js?v=3';
+import { unlockAudio, playSfx, playMusic } from './audio.js?v=4';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -105,12 +105,20 @@ function setupLevel(index, boss = false) {
   updateHud();
 }
 
+// Every room has its own tune. Rooms without one yet keep the kitchen's,
+// so the music always says where you are.
+const ROOM_MUSIC = ['kitchen', 'living'];
+
+function roomMusic(index) {
+  return ROOM_MUSIC[index] || 'kitchen';
+}
+
 /** Load a room or its boss arena and start play in it, with its own tune. */
 function enterLevel(index, boss = false) {
   setupLevel(index, boss);
   // Each tune has its own channel, so this replaces the room loop rather
   // than letting it play on over the boss fight.
-  playMusic(boss ? 'boss' : 'kitchen');
+  playMusic(boss ? 'boss' : roomMusic(index));
   hideOverlays();
   game.state = 'playing';
   showBanner(game.level.name, game.level.subtitle);
