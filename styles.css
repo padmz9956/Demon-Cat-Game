@@ -18,6 +18,7 @@ html, body {
 
 body {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   padding:
@@ -38,9 +39,10 @@ body {
 #stage {
   position: relative;
   /* Fits the window in either orientation: the width wins in portrait, the
-     height caps it in landscape, and dvh keeps phone browser chrome in view. */
-  width: min(100%, calc((100vh - 24px) * 320 / 224));
-  width: min(100%, calc((100dvh - 24px) * 320 / 224));
+     height caps it in landscape, and dvh keeps phone browser chrome in view.
+     On Mobile the --bar reserve also leaves room for the button bar below. */
+  width: min(100%, calc((100vh - 24px - var(--bar, 0px)) * 320 / 224));
+  width: min(100%, calc((100dvh - 24px - var(--bar, 0px)) * 320 / 224));
   aspect-ratio: 320 / 224;
   container-type: size;
   overflow: hidden;
@@ -488,74 +490,71 @@ kbd {
   pointer-events: none;
 }
 
+/* ---------------- Device choice ---------------- */
+
+.pick-icon { width: 13cqw; height: 13cqw; display: block; margin: 1.2cqw 0 0; }
+
 /* ---------------- Touch controls ---------------- */
 
-/* main.js tags a touch device with `has-touch`; its buttons mirror the keys
-   and sit over the floor band, so the play area stays clear in either
-   orientation. They scale with the stage, not the window. */
+/* The first screen asks Desktop or Mobile. Only a phone player sees this bar,
+   and it sits below the play screen instead of over it, so the stage leaves
+   room for it in either orientation. */
 
 .touch { display: none; }
 .controls .touch-only { display: none; }
 
-.has-touch .touch {
-  position: absolute;
-  inset: 0;
-  z-index: 4;
-  display: block;
-  pointer-events: none;
-}
+.mode-mobile { --bar: 86px; }
 
-.has-touch .touch-side {
-  position: absolute;
-  bottom: 2.6cqw;
+.mode-mobile .touch {
+  width: min(100%, calc((100dvh - 24px - var(--bar)) * 320 / 224));
   display: flex;
-  gap: 2cqw;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 8px;
 }
-.has-touch .touch-side.left { left: 2.6cqw; }
-.has-touch .touch-side.right { right: 2.6cqw; }
 
-.has-touch .touch-btn {
-  width: 13.5cqw;
-  height: 13.5cqw;
+.touch-side { display: flex; align-items: center; gap: 10px; }
+
+.mode-mobile .touch-btn {
+  width: clamp(46px, 13vmin, 62px);
+  height: clamp(46px, 13vmin, 62px);
   padding: 0;
   border-radius: 50%;
-  border: 0.7cqw solid rgba(255, 226, 168, 0.6);
-  background: rgba(22, 13, 38, 0.42);
+  border: 2px solid rgba(255, 226, 168, 0.6);
+  background: rgba(22, 13, 38, 0.78);
   color: #ffe9b8;
   font-family: inherit;
-  font-size: 5.4cqw;
+  font-size: clamp(16px, 4.6vmin, 22px);
   line-height: 1;
   display: grid;
   place-items: center;
-  pointer-events: auto;
   touch-action: none;
   -webkit-tap-highlight-color: transparent;
-  text-shadow: 0.4cqw 0.4cqw 0 #1a1026;
+  text-shadow: 1px 1px 0 #1a1026;
 }
-.has-touch .touch-btn.held {
+.mode-mobile .touch-btn.held {
   background: rgba(255, 209, 102, 0.55);
   border-color: #ffe08a;
   transform: scale(0.94);
 }
-.has-touch .touch-btn.jump { background: rgba(58, 36, 92, 0.55); }
-.has-touch .touch-btn.attack { background: rgba(118, 44, 74, 0.5); }
+.mode-mobile .touch-btn.jump { background: rgba(58, 36, 92, 0.82); }
+.mode-mobile .touch-btn.attack { background: rgba(118, 44, 74, 0.78); }
 
-.has-touch .touch-pause {
-  position: absolute;
-  top: 2.2cqw;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 8.4cqw;
-  height: 8.4cqw;
-  font-size: 2.8cqw;
-  background: rgba(22, 13, 38, 0.55);
+.mode-mobile #pauseBtn {
+  width: clamp(38px, 11vmin, 48px);
+  height: clamp(38px, 11vmin, 48px);
+  font-size: clamp(11px, 3.2vmin, 15px);
+  opacity: 0.85;
 }
-.has-touch .touch-pause.held { transform: translateX(-50%) scale(0.94); }
+.mode-mobile #pauseBtn.held { transform: scale(0.94); }
 
-.has-touch .controls .touch-only { display: flex; }
-.has-touch .controls .keys-only { display: none; }
+.mode-mobile .controls .touch-only { display: flex; }
+.mode-mobile .controls .keys-only { display: none; }
 
-/* A phone on its side leaves little room: the panel keeps its button in view. */
+/* A phone on its side leaves little room: the panel keeps its button in view
+   and the bar gets a little shorter. */
 @media (orientation: landscape) and (max-height: 560px) {
   .controls { display: none; }
+  .mode-mobile { --bar: 74px; }
 }
