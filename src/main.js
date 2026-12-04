@@ -6,7 +6,7 @@ import { Enemy } from './enemies.js';
 import { Boss } from './boss.js';
 import { POWERS, randomPower, firePower } from './powers.js';
 import { drawWorld } from './render.js';
-import { unlockAudio, playSfx, playMusic } from './audio.js';
+import { unlockAudio, playSfx, playMusic } from './audio.js?v=3';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -822,6 +822,8 @@ function updateCooldownBar() {
 /* ------------------------------------------------------------------ */
 
 window.addEventListener('keydown', (e) => {
+  // A key press is a gesture too, so it can wake a phone's audio clock.
+  unlockAudio();
   if (game.state === 'title' || game.state === 'intro') wakeTitleMusic();
   if (game.state === 'intro') {
     if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space' || e.code === 'Escape') {
@@ -910,6 +912,8 @@ pauseBtn.addEventListener('pointerdown', (e) => {
 
 window.addEventListener('pointerdown', () => {
   canvas.focus();
+  // Every tap is a chance to wake the audio clock, so touch play never starts mute.
+  unlockAudio();
   if (game.state === 'title') wakeTitleMusic();
 });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
