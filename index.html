@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Demon Cat — cat vs. heavenly mice</title>
 <meta name="description" content="A 32-bit style side-scrolling platformer: a demon cat stomps heavenly mice through the rooms of a house and swaps roguelike powers." />
-<link rel="stylesheet" href="styles.css?v=2" />
+<link rel="stylesheet" href="styles.css?v=3" />
 </head>
 <body>
 <main id="stage">
@@ -34,21 +34,29 @@
     </div>
   </div>
 
-  <div id="touch" class="touch">
-    <div class="touch-side left">
-      <button class="touch-btn" type="button" data-action="left" aria-label="Move left">&#9664;</button>
-      <button class="touch-btn" type="button" data-action="right" aria-label="Move right">&#9654;</button>
-    </div>
-    <button class="touch-btn touch-pause" id="pauseBtn" type="button" aria-label="Pause">&#10074;&#10074;</button>
-    <div class="touch-side right">
-      <button class="touch-btn attack" type="button" data-action="attack" aria-label="Use your power">&#10022;</button>
-      <button class="touch-btn jump" type="button" data-action="jump" aria-label="Jump">&#9650;</button>
-    </div>
-  </div>
-
   <div id="banner" class="banner hidden"></div>
 
-  <section id="titleScreen" class="overlay">
+  <section id="deviceScreen" class="overlay">
+    <div class="panel device-panel">
+      <p class="eyebrow">Before you start</p>
+      <h2 class="panel-title">How are you playing?</h2>
+      <div class="choices">
+        <button class="card" id="pickDesktop" type="button">
+          <svg viewBox="0 0 24 24" class="pick-icon" aria-hidden="true"><rect x="2" y="4.5" width="20" height="12.5" rx="2" fill="none" stroke="#4b2a6b" stroke-width="2"/><rect x="6" y="7.5" width="12" height="6.5" fill="#ffd166"/><path d="M9 21h6M12 17v4" stroke="#4b2a6b" stroke-width="2" stroke-linecap="round"/></svg>
+          <span class="card-name">Desktop</span>
+          <span class="card-blurb">Keyboard and controller</span>
+        </button>
+        <button class="card" id="pickMobile" type="button">
+          <svg viewBox="0 0 24 24" class="pick-icon" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2" fill="none" stroke="#4b2a6b" stroke-width="2"/><rect x="8.6" y="4.6" width="6.8" height="12.4" fill="#ffd166"/><circle cx="12" cy="19.4" r="1.05" fill="#4b2a6b"/></svg>
+          <span class="card-name">Mobile</span>
+          <span class="card-blurb">On-screen buttons</span>
+        </button>
+      </div>
+      <p class="hint">Your choice sets the controls for this run</p>
+    </div>
+  </section>
+
+  <section id="titleScreen" class="overlay hidden">
     <div class="panel title-panel">
       <p class="eyebrow">One cat. One house. A choir of heavenly mice.</p>
       <h1 class="logo">Demon <span class="alt">Cat</span></h1>
@@ -149,6 +157,19 @@
     </div>
   </section>
 </main>
+
+<div id="touch" class="touch">
+  <div class="touch-side">
+    <button class="touch-btn" type="button" data-action="left" aria-label="Move left">&#9664;</button>
+    <button class="touch-btn" type="button" data-action="right" aria-label="Move right">&#9654;</button>
+  </div>
+  <div class="touch-side">
+    <button class="touch-btn attack" type="button" data-action="attack" aria-label="Use your power">&#10022;</button>
+    <button class="touch-btn jump" type="button" data-action="jump" aria-label="Jump">&#9650;</button>
+    <button class="touch-btn" id="pauseBtn" type="button" aria-label="Pause">&#10074;&#10074;</button>
+  </div>
+</div>
+
 <script type="module" src="src/main.js"></script>
 </body>
 </html>
