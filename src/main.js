@@ -5,6 +5,7 @@ import { Player } from './player.js';
 import { Enemy } from './enemies.js';
 import { POWERS, randomPower, firePower } from './powers.js';
 import { drawWorld } from './render.js';
+import { unlockAudio, playSfx } from './audio.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -111,6 +112,7 @@ function startRun() {
 
 /** Start button: show the backstory crawl, then run once it ends or is skipped. */
 function beginRun() {
+  unlockAudio();
   game.state = 'intro';
   hide(ui.titleScreen);
   show(ui.introScreen);
@@ -354,6 +356,7 @@ function hurtPlayer(sourceX, respawn) {
   const p = game.player;
   if (!p || p.invuln > 0 || game.state !== 'playing') return;
 
+  playSfx('hurt');
   game.hearts -= 1;
   game.shake = 9;
   burst(p.x + p.w / 2, p.y + p.h / 2, 10, { color: '#ff8fa3', speed: 2.4, life: 26, shape: 'star' });
@@ -414,11 +417,13 @@ function step() {
 
   p.update(inp, game.level);
 
+  if (p.justJumped) playSfx('jump');
   if (p.justLanded) dust(p.x + p.w / 2, p.y + p.h);
 
   if (p.attackCooldown > 0) p.attackCooldown -= 1;
   if (input.wasPressed('attack') && p.attackCooldown <= 0) {
     firePower(game, game.power);
+    playSfx(game.power);
     p.attackCooldown = POWERS[game.power].cooldown;
     p.attackFlash = 10;
   }
@@ -455,6 +460,7 @@ function step() {
     const wasAbove = p.y + p.h - p.vy <= e.y + 7;
     if (p.vy > 1 && wasAbove) {
       const died = e.hit(1);
+      playSfx('stomp');
       p.vy = -6.2;
       p.squash = 1;
       game.shake = 4;
@@ -488,6 +494,7 @@ function step() {
 
 function damageEnemy(e, dmg = 1) {
   const died = e.hit(dmg);
+  playSfx('hit');
   burst(e.x + e.w / 2, e.y + e.h / 2, died ? 10 : 4, {
     color: died ? '#ffe9b0' : '#ffffff',
     speed: 2,
@@ -628,6 +635,7 @@ function updatePickups() {
 
     if (pk.type === 'fish') {
       pk.taken = true;
+      playSfx('fish');
       game.fish += 1;
       burst(pk.x + pk.w / 2, pk.y + pk.h / 2, 4, {
         color: '#7ef0d6',
@@ -639,6 +647,7 @@ function updatePickups() {
       updateHud();
     } else if (pk.type === 'heart') {
       pk.taken = true;
+      playSfx('heart');
       if (game.hearts < game.maxHearts) game.hearts += 1;
       else game.fish += 3;
       burst(pk.x + pk.w / 2, pk.y + pk.h / 2, 10, {
@@ -651,6 +660,7 @@ function updatePickups() {
       updateHud();
     } else if (pk.type === 'power') {
       pk.taken = true;
+      playSfx('power');
       openPowerChoice(pk.kind);
       break;
     }
