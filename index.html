@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Demon Cat — cat vs. heavenly mice</title>
 <meta name="description" content="A 32-bit style side-scrolling platformer: a demon cat stomps heavenly mice through the rooms of a house and swaps roguelike powers." />
 <link rel="stylesheet" href="styles.css" />
@@ -34,6 +34,18 @@
     </div>
   </div>
 
+  <div id="touch" class="touch">
+    <div class="touch-side left">
+      <button class="touch-btn" type="button" data-action="left" aria-label="Move left">&#9664;</button>
+      <button class="touch-btn" type="button" data-action="right" aria-label="Move right">&#9654;</button>
+    </div>
+    <button class="touch-btn touch-pause" id="pauseBtn" type="button" aria-label="Pause">&#10074;&#10074;</button>
+    <div class="touch-side right">
+      <button class="touch-btn attack" type="button" data-action="attack" aria-label="Use your power">&#10022;</button>
+      <button class="touch-btn jump" type="button" data-action="jump" aria-label="Jump">&#9650;</button>
+    </div>
+  </div>
+
   <div id="banner" class="banner hidden"></div>
 
   <section id="titleScreen" class="overlay">
@@ -42,11 +54,15 @@
       <h1 class="logo">Demon <span class="alt">Cat</span></h1>
       <p class="tagline">Mittens is done sharing the house. Bounce on the haloed mice, grab the powers they leave behind, and reach the cat door in every room.</p>
       <ul class="controls">
-        <li><kbd>&larr;</kbd><kbd>&rarr;</kbd><span>Move</span></li>
-        <li><kbd>Space</kbd><span>Jump &mdash; land on a mouse to banish it</span></li>
-        <li><kbd>E</kbd><span>Use your power</span></li>
-        <li><kbd>P</kbd><span>Pause</span></li>
-        <li><kbd>Pad</kbd><span>Controller: A jumps, X uses your power, Start pauses</span></li>
+        <li class="keys-only"><kbd>&larr;</kbd><kbd>&rarr;</kbd><span>Move</span></li>
+        <li class="keys-only"><kbd>Space</kbd><span>Jump &mdash; land on a mouse to banish it</span></li>
+        <li class="keys-only"><kbd>E</kbd><span>Use your power</span></li>
+        <li class="keys-only"><kbd>P</kbd><span>Pause</span></li>
+        <li class="keys-only"><kbd>Pad</kbd><span>Controller: A jumps, X uses your power, Start pauses</span></li>
+        <li class="touch-only"><kbd>&#9664;</kbd><kbd>&#9654;</kbd><span>Move &mdash; hold a side to keep walking</span></li>
+        <li class="touch-only"><kbd>&#9650;</kbd><span>Jump &mdash; land on a mouse to banish it</span></li>
+        <li class="touch-only"><kbd>&#10022;</kbd><span>Use your power</span></li>
+        <li class="touch-only"><kbd>&#10074;&#10074;</kbd><span>Pause</span></li>
       </ul>
       <button class="btn" id="startBtn" type="button">Start the run</button>
       <p class="hint">or press <kbd>Enter</kbd></p>
