@@ -23,8 +23,6 @@ const ui = {
   powerName: document.getElementById('powerName'),
   cooldownBar: document.getElementById('cooldownBar'),
   levelName: document.getElementById('levelName'),
-  bossHud: document.getElementById('bossHud'),
-  bossBar: document.getElementById('bossBar'),
   banner: document.getElementById('banner'),
   titleScreen: document.getElementById('titleScreen'),
   introScreen: document.getElementById('introScreen'),
@@ -102,7 +100,6 @@ function setupLevel(index, boss = false) {
   game.shake = 0;
   game.fishAtLevelStart = game.fish;
   ui.levelName.textContent = level.name;
-  ui.bossHud.classList.toggle('hidden', !boss);
   updateHud();
 }
 
@@ -172,7 +169,6 @@ function finishBoss() {
   playSfx('bossDown');
   game.boss = null;
   game.cheeses = [];
-  ui.bossHud.classList.add('hidden');
   burst(game.player.x + game.player.w / 2, game.player.y + 8, 30, {
     color: '#ffe9a8',
     speed: 3,
@@ -273,7 +269,6 @@ function updateHud() {
   ui.powerIcon.textContent = power.icon;
   ui.powerIcon.style.color = power.color;
   ui.powerName.textContent = power.name;
-  if (game.boss) ui.bossBar.style.width = `${(game.boss.hp / game.boss.maxHp) * 100}%`;
 }
 
 function showBanner(title, subtitle) {
