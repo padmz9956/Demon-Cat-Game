@@ -33,6 +33,7 @@ export class Player {
     this.anim = 0;
     this.squash = 0;
     this.justLanded = false;
+    this.justJumped = false;
     this.invuln = 0;
     this.hurtTimer = 0;
     this.prevInvuln = 0;
@@ -43,6 +44,7 @@ export class Player {
   }
 
   update(inp, level) {
+    this.justJumped = false;
     const dir = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
 
     if (dir !== 0) {
@@ -69,6 +71,7 @@ export class Player {
       this.airJumps = 1;
       this.jumpWindow = DOUBLE_JUMP_WINDOW;
       this.jumpCut = true;
+      this.justJumped = true;
     } else if (inp.jumpPressed && this.jumpWindow > 0 && this.airJumps > 0) {
       // A second tap right after the jump: one extra hop in mid-air.
       this.vy = AIR_JUMP_VEL;
@@ -78,6 +81,7 @@ export class Player {
       this.airJumps = 0;
       this.jumpWindow = DOUBLE_JUMP_WINDOW;
       this.jumpCut = false;
+      this.justJumped = true;
     }
 
     if (!inp.jump && this.jumpCut && this.vy < -2.2) this.vy = -2.2;
