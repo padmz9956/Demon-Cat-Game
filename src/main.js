@@ -6,7 +6,7 @@ import { Enemy } from './enemies.js';
 import { Boss } from './boss.js';
 import { POWERS, randomPower, firePower } from './powers.js';
 import { drawWorld } from './render.js';
-import { unlockAudio, playSfx } from './audio.js';
+import { unlockAudio, playSfx, playMusic } from './audio.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -117,6 +117,7 @@ function startRun() {
   game.hearts = game.maxHearts;
   game.power = 'claw';
   ui.hud.classList.remove('hidden');
+  playMusic('kitchen');
   enterLevel(0);
 }
 
@@ -183,9 +184,16 @@ function finishBoss() {
 /** Start button: show the backstory crawl, then run once it ends or is skipped. */
 function beginRun() {
   unlockAudio();
+  playMusic('title');
   game.state = 'intro';
   hide(ui.titleScreen);
   show(ui.introScreen);
+}
+
+/** The title theme starts on the first gesture, since audio needs one. */
+function wakeTitleMusic() {
+  unlockAudio();
+  playMusic('title');
 }
 
 function endIntro() {
@@ -809,6 +817,7 @@ function updateCooldownBar() {
 /* ------------------------------------------------------------------ */
 
 window.addEventListener('keydown', (e) => {
+  if (game.state === 'title' || game.state === 'intro') wakeTitleMusic();
   if (game.state === 'intro') {
     if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space' || e.code === 'Escape') {
       endIntro();
@@ -844,7 +853,10 @@ document.getElementById('resumeBtn').addEventListener('click', togglePause);
 document.getElementById('keepBtn').addEventListener('click', () => choosePower(false));
 document.getElementById('swapBtn').addEventListener('click', () => choosePower(true));
 
-window.addEventListener('pointerdown', () => canvas.focus());
+window.addEventListener('pointerdown', () => {
+  canvas.focus();
+  if (game.state === 'title') wakeTitleMusic();
+});
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
 // Title backdrop: room one, frozen, with the HUD hidden.
