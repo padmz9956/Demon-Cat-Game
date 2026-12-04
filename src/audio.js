@@ -183,10 +183,11 @@ export function playSfx(name) {
 /* Music                                                              */
 /* ------------------------------------------------------------------ */
 
-// Two short loops from the same oscillators: an orchestral theme for the
-// title and the opening crawl, and a room tune that starts with the run. A
-// timer queues each loop slightly ahead of the audio clock, so the loop
-// points never gap, and nothing here can stall the game loop.
+// Short loops from the same oscillators: an orchestral theme for the title
+// and the opening crawl, a room tune that starts with the run, and a fast boss
+// tune for the angel fight. A timer queues each loop slightly ahead of the
+// audio clock, so the loop points never gap, and nothing here can stall the
+// game loop.
 
 const MUSIC_GAIN = 0.3;
 const MUSIC_LOOKAHEAD = 0.6;
@@ -416,7 +417,66 @@ function roomTheme() {
   return { length: at(16), events };
 }
 
-const TRACKS = { title: titleTheme, kitchen: roomTheme };
+/** The boss fight loop: 16 beats at 168 bpm in D minor, all drive. */
+function bossTheme() {
+  const beat = 60 / 168;
+  const events = [];
+  const at = (beats) => beats * beat;
+
+  const bars = [
+    { root: 38, chord: [62, 65, 69] }, // D minor
+    { root: 34, chord: [58, 62, 65] }, // B flat
+    { root: 31, chord: [55, 58, 62] }, // G minor
+    { root: 33, chord: [57, 61, 64] }, // A, the dominant pulling home
+  ];
+
+  // Low brass ostinato pumping eighths: the whole fight in one motion.
+  bars.forEach((bar, b) => {
+    for (let i = 0; i < 8; i++) {
+      const start = at(b * 4 + i * 0.5);
+      const midi = i % 4 === 3 ? bar.root + 12 : bar.root;
+      events.push({ at: start, play: (t) => brass(t, midi, beat * 0.3, 0.1) });
+    }
+  });
+
+  // String tremolo: fast eighths on the top two chord tones.
+  bars.forEach((bar, b) => {
+    for (let i = 0; i < 8; i++) {
+      const midi = bar.chord[i % 2] + 12;
+      events.push({ at: at(b * 4 + i * 0.5), play: (t) => strings(t, midi, beat * 0.34, 0.05, 2400, 0.02) });
+    }
+  });
+
+  // Kit: kick on every beat, snare on two and four, hats on the offbeats.
+  for (let b = 0; b < 16; b++) {
+    events.push({ at: at(b), play: (t) => kick(t, 0.3) });
+    if (b % 4 === 1 || b % 4 === 3) {
+      events.push({ at: at(b), play: (t) => drum(t, 0.14, 0.1, 2600, 900, 'bandpass') });
+    }
+    events.push({ at: at(b + 0.5), play: (t) => drum(t, 0.05, 0.03, 8000, 6000, 'highpass') });
+  }
+
+  // Timpani on every bar, then a warning roll into the boss's dive.
+  for (let b = 0; b < 4; b++) {
+    events.push({ at: at(b * 4), play: (t) => timpani(t, bars[b].root, 0.36) });
+  }
+  for (let i = 0; i < 6; i++) {
+    events.push({ at: at(12 + i * 0.25), play: (t) => timpani(t, 33, 0.14 + i * 0.03) });
+  }
+
+  // A brass alarm climbing through the last two bars.
+  const alarm = [
+    [8, 69, 0.6], [8.75, 72, 0.5], [9.5, 76, 0.5], [10.25, 79, 0.5], [11, 81, 0.9],
+    [12, 76, 0.5], [12.75, 74, 0.5], [13.5, 72, 0.5], [14.25, 69, 1.2],
+  ];
+  for (const [beatAt, midi, beats] of alarm) {
+    events.push({ at: at(beatAt), play: (t) => brass(t, midi, beats * beat, 0.12) });
+  }
+
+  return { length: at(16), events };
+}
+
+const TRACKS = { title: titleTheme, kitchen: roomTheme, boss: bossTheme };
 
 /** Queue whole loops of the current tune up to the lookahead. */
 function pumpMusic() {
