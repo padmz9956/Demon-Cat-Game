@@ -27,6 +27,8 @@ export class Input {
   constructor() {
     this.keys = new Set();
     this.pressed = new Set();
+    this.touchDown = new Set();
+    this.touchPressed = new Set();
     this.padDown = new Set();
     this.padPressed = new Set();
     this.padPrev = new Set();
@@ -52,6 +54,8 @@ export class Input {
     window.addEventListener('blur', () => {
       this.keys.clear();
       this.pressed.clear();
+      this.touchDown.clear();
+      this.touchPressed.clear();
       this.padDown.clear();
       this.padPressed.clear();
       this.padPrev.clear();
@@ -101,12 +105,29 @@ export class Input {
     this.padPrevMenu = nowMenu;
   }
 
+  /** A phone's on-screen button: held, and one-shot, like a key press. */
+  press(action) {
+    this.touchDown.add(action);
+    this.touchPressed.add(action);
+  }
+
+  release(action) {
+    this.touchDown.delete(action);
+  }
+
+  /** A tapped menu control, read once by the menu handler like a pad press. */
+  pressMenu(name) {
+    this.menu.add(name);
+  }
+
   isDown(action) {
-    return this.keys.has(action) || this.padDown.has(action);
+    return this.keys.has(action) || this.padDown.has(action) || this.touchDown.has(action);
   }
 
   wasPressed(action) {
-    return this.pressed.has(action) || this.padPressed.has(action);
+    return (
+      this.pressed.has(action) || this.padPressed.has(action) || this.touchPressed.has(action)
+    );
   }
 
   menuWasPressed(name) {
@@ -121,6 +142,7 @@ export class Input {
   endStep() {
     this.pressed.clear();
     this.padPressed.clear();
+    this.touchPressed.clear();
     this.menu.clear();
   }
 }
