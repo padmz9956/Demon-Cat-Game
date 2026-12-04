@@ -24,6 +24,7 @@ const ui = {
   cooldownBar: document.getElementById('cooldownBar'),
   levelName: document.getElementById('levelName'),
   banner: document.getElementById('banner'),
+  deviceScreen: document.getElementById('deviceScreen'),
   titleScreen: document.getElementById('titleScreen'),
   introScreen: document.getElementById('introScreen'),
   introCrawl: document.getElementById('introCrawl'),
@@ -48,6 +49,7 @@ const ui = {
 
 const game = {
   state: 'title',
+  deviceChosen: false,
   levelIndex: 0,
   level: null,
   player: null,
@@ -266,7 +268,7 @@ function hide(el) {
 }
 
 function hideOverlays() {
-  for (const el of [ui.titleScreen, ui.powerScreen, ui.clearScreen, ui.overScreen, ui.winScreen, ui.pauseScreen]) {
+  for (const el of [ui.deviceScreen, ui.titleScreen, ui.powerScreen, ui.clearScreen, ui.overScreen, ui.winScreen, ui.pauseScreen]) {
     hide(el);
   }
 }
@@ -366,8 +368,9 @@ function handlePadMenu() {
     return;
   }
   if (confirm) {
-    if (game.state === 'title') beginRun();
-    else if (game.state === 'gameOver' || game.state === 'victory') startRun();
+    if (game.state === 'title') {
+      if (game.deviceChosen) beginRun();
+    } else if (game.state === 'gameOver' || game.state === 'victory') startRun();
     else if (game.state === 'levelClear') advanceLevel();
     else if (game.state === 'intro') endIntro();
   }
@@ -828,6 +831,8 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (e.code === 'Enter' || e.code === 'NumpadEnter') {
+    // The device menu comes first; Enter starts only once it is answered.
+    if (game.state === 'title' && !game.deviceChosen) return;
     if (game.state === 'title') beginRun();
     else if (game.state === 'gameOver' || game.state === 'victory') startRun();
     else if (game.state === 'levelClear') advanceLevel();
@@ -855,12 +860,20 @@ document.getElementById('resumeBtn').addEventListener('click', togglePause);
 document.getElementById('keepBtn').addEventListener('click', () => choosePower(false));
 document.getElementById('swapBtn').addEventListener('click', () => choosePower(true));
 
-// Phones and tablets get on-screen buttons, so the game plays without a keyboard.
-const touchCapable =
-  navigator.maxTouchPoints > 0 ||
-  'ontouchstart' in window ||
-  window.matchMedia('(pointer: coarse)').matches;
-if (touchCapable) document.body.classList.add('has-touch');
+// The opening screen asks how you are playing. Desktop shows the keyboard and
+// controller hints; Mobile swaps them and adds a button bar below the stage.
+function chooseDevice(mode) {
+  const mobile = mode === 'mobile';
+  document.body.classList.toggle('mode-mobile', mobile);
+  document.body.classList.toggle('mode-desktop', !mobile);
+  game.deviceChosen = true;
+  hide(ui.deviceScreen);
+  show(ui.titleScreen);
+  wakeTitleMusic();
+  canvas.focus();
+}
+document.getElementById('pickDesktop').addEventListener('click', () => chooseDevice('desktop'));
+document.getElementById('pickMobile').addEventListener('click', () => chooseDevice('mobile'));
 
 // A phone's on-screen buttons press and release the same actions as the keys,
 // so one finger can hold a direction while another taps jump or the power.
