@@ -1,8 +1,9 @@
-import { TILE, VIEW_W, VIEW_H, overlap, charAt, clamp } from './world.js';
+import { TILE, VIEW_W, VIEW_H, overlap, charAt, clamp, isFloor } from './world.js';
 import { Input } from './input.js';
-import { buildLevel, LEVELS } from './levels.js';
+import { buildLevel, buildBossRoom, hasBoss, LEVELS } from './levels.js';
 import { Player } from './player.js';
 import { Enemy } from './enemies.js';
+import { Boss } from './boss.js';
 import { POWERS, randomPower, firePower } from './powers.js';
 import { drawWorld } from './render.js';
 import { unlockAudio, playSfx } from './audio.js';
@@ -22,6 +23,8 @@ const ui = {
   powerName: document.getElementById('powerName'),
   cooldownBar: document.getElementById('cooldownBar'),
   levelName: document.getElementById('levelName'),
+  bossHud: document.getElementById('bossHud'),
+  bossBar: document.getElementById('bossBar'),
   banner: document.getElementById('banner'),
   titleScreen: document.getElementById('titleScreen'),
   introScreen: document.getElementById('introScreen'),
@@ -54,6 +57,8 @@ const game = {
   pickups: [],
   projectiles: [],
   particles: [],
+  boss: null,
+  cheeses: [],
   camX: 0,
   time: 0,
   fish: 0,
@@ -72,8 +77,9 @@ let bannerTimer = 0;
 /* Setup                                                              */
 /* ------------------------------------------------------------------ */
 
-function setupLevel(index) {
-  const level = buildLevel(index);
+/** The state a room (or its boss arena) needs; an arena has no mice or pickups. */
+function setupLevel(index, boss = false) {
+  const level = boss ? buildBossRoom(index) : buildLevel(index);
   game.levelIndex = index;
   game.level = level;
   game.enemies = level.enemies.map((data) => new Enemy(data));
@@ -88,26 +94,94 @@ function setupLevel(index) {
   }));
   game.projectiles = [];
   game.particles = [];
+  game.cheeses = [];
+  game.boss = boss ? new Boss((level.width * TILE) / 2 - 15, 52) : null;
   game.player = new Player(level.spawn.x, level.spawn.y);
   game.camX = clamp(level.spawn.x - VIEW_W * 0.42, 0, level.width * TILE - VIEW_W);
   game.time = 0;
   game.shake = 0;
   game.fishAtLevelStart = game.fish;
   ui.levelName.textContent = level.name;
+  ui.bossHud.classList.toggle('hidden', !boss);
   updateHud();
+}
+
+/** Load a room or its boss arena and start play in it. */
+function enterLevel(index, boss = false) {
+  setupLevel(index, boss);
+  hideOverlays();
+  game.state = 'playing';
+  showBanner(game.level.name, game.level.subtitle);
+  canvas.focus();
 }
 
 function startRun() {
   game.fish = 0;
   game.hearts = game.maxHearts;
   game.power = 'claw';
-  setupLevel(0);
-  hideOverlays();
   ui.hud.classList.remove('hidden');
-  game.state = 'playing';
-  showBanner(game.level.name, game.level.subtitle);
-  updateHud();
-  canvas.focus();
+  enterLevel(0);
+}
+
+/** The kitchen's angel mouse: one screen wide, no door, just the fight. */
+function startBossFight() {
+  enterLevel(game.levelIndex, true);
+}
+
+/** One tick of the boss, its falling cheese and the damage the cheese does. */
+function updateBoss() {
+  // A hit from anywhere that empties the boss bar must end the fight.
+  if (game.boss.hp === 0) {
+    finishBoss();
+    return;
+  }
+
+  const cheese = game.boss.update(game.level, game.player.x + game.player.w / 2);
+  if (cheese) {
+    game.cheeses.push(cheese);
+    playSfx('drop');
+  }
+
+  const p = game.player;
+  for (const ch of game.cheeses) {
+    ch.vy = Math.min(ch.vy + 0.26, 6);
+    ch.y += ch.vy;
+    const col = Math.floor((ch.x + ch.w / 2) / TILE);
+    const row = Math.floor((ch.y + ch.h - 1) / TILE);
+    if (overlap(p, ch)) {
+      ch.dead = true;
+      playSfx('splat');
+      hurtPlayer(ch.x + ch.w / 2, false);
+    } else if (isFloor(game.level, col, row)) {
+      ch.dead = true;
+      playSfx('splat');
+      burst(ch.x + ch.w / 2, ch.y + ch.h, 6, {
+        color: '#ffd166',
+        speed: 1.6,
+        life: 20,
+        grav: 0.06,
+        size: 2,
+      });
+    }
+    if (ch.y > game.level.height * TILE + 20) ch.dead = true;
+  }
+  game.cheeses = game.cheeses.filter((ch) => !ch.dead);
+}
+
+function finishBoss() {
+  playSfx('bossDown');
+  game.boss = null;
+  game.cheeses = [];
+  ui.bossHud.classList.add('hidden');
+  burst(game.player.x + game.player.w / 2, game.player.y + 8, 30, {
+    color: '#ffe9a8',
+    speed: 3,
+    life: 50,
+    grav: 0.1,
+    shape: 'star',
+    size: 2,
+  });
+  clearLevel();
 }
 
 /** Start button: show the backstory crawl, then run once it ends or is skipped. */
@@ -129,11 +203,7 @@ function advanceLevel() {
     winRun();
     return;
   }
-  setupLevel(game.levelIndex + 1);
-  hideOverlays();
-  game.state = 'playing';
-  showBanner(game.level.name, game.level.subtitle);
-  canvas.focus();
+  enterLevel(game.levelIndex + 1);
 }
 
 function clearLevel() {
@@ -203,6 +273,7 @@ function updateHud() {
   ui.powerIcon.textContent = power.icon;
   ui.powerIcon.style.color = power.color;
   ui.powerName.textContent = power.name;
+  if (game.boss) ui.bossBar.style.width = `${(game.boss.hp / game.boss.maxHp) * 100}%`;
 }
 
 function showBanner(title, subtitle) {
@@ -481,6 +552,8 @@ function step() {
     if (game.state !== 'playing') break;
   }
 
+  if (game.boss) updateBoss();
+
   updateProjectiles();
   updatePickups();
   updateParticles();
@@ -489,7 +562,10 @@ function step() {
   game.camX += (target - game.camX) * 0.15;
   game.camX = clamp(game.camX, 0, game.level.width * TILE - VIEW_W);
 
-  if (overlap(p, game.level.exit)) clearLevel();
+  if (overlap(p, game.level.exit)) {
+    if (hasBoss(game.levelIndex)) startBossFight();
+    else clearLevel();
+  }
 }
 
 function damageEnemy(e, dmg = 1) {
@@ -594,6 +670,14 @@ function updateProjectiles() {
         pr.life = 0;
         break;
       }
+    }
+
+    if (game.boss && !pr.hits.has(game.boss) && overlap(pr, game.boss)) {
+      pr.hits.add(game.boss);
+      playSfx('hit');
+      if (game.boss.hit(1)) finishBoss();
+      else updateHud();
+      if (!pr.pierce) pr.life = 0;
     }
   }
   game.projectiles = game.projectiles.filter((pr) => pr.life > 0);
