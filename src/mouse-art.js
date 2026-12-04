@@ -19,7 +19,7 @@ const MOUSE = {
 const FLASH = { ...MOUSE, fur: '#ffffff', shade: '#f2eefc', robe: '#fffdff' };
 
 /** The heavenly mice, drawn from whole pixels so they read as crisp as Mittens. */
-export function drawMouse(ctx, e, time) {
+export function drawMouse(ctx, e, time, scale = 1) {
   const cx = Math.round(e.x + e.w / 2);
   const feet = Math.round(e.y + e.h);
   const t = time * 0.12 + e.seed;
@@ -42,6 +42,7 @@ export function drawMouse(ctx, e, time) {
 
   ctx.save();
   ctx.translate(cx, feet - bob);
+  ctx.scale(scale, scale);
   if (e.dir < 0) ctx.scale(-1, 1);
 
   // wings: flyers beat a big feather wing, everyone else folds a small pair
