@@ -855,6 +855,46 @@ document.getElementById('resumeBtn').addEventListener('click', togglePause);
 document.getElementById('keepBtn').addEventListener('click', () => choosePower(false));
 document.getElementById('swapBtn').addEventListener('click', () => choosePower(true));
 
+// Phones and tablets get on-screen buttons, so the game plays without a keyboard.
+const touchCapable =
+  navigator.maxTouchPoints > 0 ||
+  'ontouchstart' in window ||
+  window.matchMedia('(pointer: coarse)').matches;
+if (touchCapable) document.body.classList.add('has-touch');
+
+// A phone's on-screen buttons press and release the same actions as the keys,
+// so one finger can hold a direction while another taps jump or the power.
+for (const el of document.querySelectorAll('.touch-btn[data-action]')) {
+  const action = el.dataset.action;
+  const drop = () => {
+    el.classList.remove('held');
+    input.release(action);
+  };
+  el.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    el.classList.add('held');
+    input.press(action);
+    canvas.focus();
+    try {
+      el.setPointerCapture(e.pointerId);
+    } catch {
+      // A refused capture still leaves the button's own events.
+    }
+  });
+  el.addEventListener('pointerup', drop);
+  el.addEventListener('pointercancel', drop);
+  el.addEventListener('lostpointercapture', drop);
+  el.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+
+const pauseBtn = document.getElementById('pauseBtn');
+pauseBtn.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  pauseBtn.classList.add('held');
+  input.pressMenu('pause');
+  window.setTimeout(() => pauseBtn.classList.remove('held'), 160);
+});
+
 window.addEventListener('pointerdown', () => {
   canvas.focus();
   if (game.state === 'title') wakeTitleMusic();
