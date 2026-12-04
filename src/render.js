@@ -634,6 +634,24 @@ function drawBoss(ctx, boss, time) {
     time
   );
   ctx.restore();
+
+  drawBossHealth(ctx, boss);
+}
+
+/** One pip per hit above the boss's head, so it never covers the HUD icons. */
+function drawBossHealth(ctx, boss) {
+  const pipW = 3;
+  const gap = 1;
+  const total = boss.maxHp * pipW + (boss.maxHp - 1) * gap;
+  const x0 = Math.round(boss.x + boss.w / 2 - total / 2);
+  const y0 = Math.round(boss.y) - 12;
+
+  ctx.fillStyle = 'rgba(16, 10, 26, 0.72)';
+  ctx.fillRect(x0 - 3, y0 - 2, total + 6, 6);
+  for (let i = 0; i < boss.maxHp; i++) {
+    ctx.fillStyle = i < boss.hp ? '#ffd166' : 'rgba(255, 255, 255, 0.18)';
+    ctx.fillRect(x0 + i * (pipW + gap), y0, pipW, 2);
+  }
 }
 
 function drawCheeses(ctx, game) {
