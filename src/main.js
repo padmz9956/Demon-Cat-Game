@@ -103,9 +103,12 @@ function setupLevel(index, boss = false) {
   updateHud();
 }
 
-/** Load a room or its boss arena and start play in it. */
+/** Load a room or its boss arena and start play in it, with its own tune. */
 function enterLevel(index, boss = false) {
   setupLevel(index, boss);
+  // Each tune has its own channel, so this replaces the room loop rather
+  // than letting it play on over the boss fight.
+  playMusic(boss ? 'boss' : 'kitchen');
   hideOverlays();
   game.state = 'playing';
   showBanner(game.level.name, game.level.subtitle);
@@ -117,7 +120,6 @@ function startRun() {
   game.hearts = game.maxHearts;
   game.power = 'claw';
   ui.hud.classList.remove('hidden');
-  playMusic('kitchen');
   enterLevel(0);
 }
 
