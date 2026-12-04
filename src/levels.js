@@ -154,6 +154,11 @@ class Builder {
     this.goal = { x: col * TILE, y: 12 * TILE - 34, w: 20, h: 34 };
   }
 
+  /** A boss arena has no door: the fight itself ends the room. */
+  noDoor() {
+    this.goal = { x: -TILE * 100, y: -TILE * 100, w: 1, h: 1 };
+  }
+
   enemy(type, col, row, opts = {}) {
     this.enemies.push({ type, x: col * TILE, y: row * TILE, ...opts });
   }
@@ -241,6 +246,14 @@ function kitchen() {
   b.enemy('walker', 90, 10);
   b.enemy('walker', 107, 10);
 
+  return b.done();
+}
+
+function kitchenBoss() {
+  const b = new Builder({ ...LEVELS[0], id: 'kitchen-boss', subtitle: 'The choir sends its angel.' }, 20);
+  b.ground(0, 20);
+  b.spawnAt(2);
+  b.noDoor();
   return b.done();
 }
 
@@ -430,6 +443,18 @@ function attic() {
   b.enemy('walker', 134, 10);
 
   return b.done();
+}
+
+// Boss rooms built so far, by the room they follow: the kitchen's angel mouse.
+const BOSS_ROOMS = { 0: kitchenBoss };
+
+export function hasBoss(roomIndex) {
+  return roomIndex in BOSS_ROOMS;
+}
+
+export function buildBossRoom(roomIndex) {
+  const build = BOSS_ROOMS[roomIndex];
+  return build ? build() : null;
 }
 
 export function buildLevel(index) {
