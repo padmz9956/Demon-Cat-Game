@@ -23,10 +23,8 @@ export function unlockAudio() {
     master.connect(created.destination);
     // ctx and out are set together, so a set ctx always has a master to play into.
     noiseBuffer = whiteNoise(created);
-    const musicBus = created.createGain();
-    musicBus.gain.value = MUSIC_GAIN;
+    musicBus = created.createGain();
     musicBus.connect(master);
-    musicGain = musicBus;
     ctx = created;
     out = master;
     wake();
@@ -193,6 +191,7 @@ export function playSfx(name) {
 const MUSIC_GAIN = 0.3;
 const MUSIC_LOOKAHEAD = 0.6;
 
+let musicBus = null;
 let musicGain = null;
 let music = null;
 let wantedMusic = null;
@@ -421,7 +420,7 @@ const TRACKS = { title: titleTheme, kitchen: roomTheme };
 
 /** Queue whole loops of the current tune up to the lookahead. */
 function pumpMusic() {
-  if (!ctx || !music) return;
+  if (!ctx || !music || !musicGain) return;
   // A backgrounded tab leaves the clock behind; skip to now rather than pile
   // up a burst of loops that would all sound at once.
   if (music.nextLoopAt < ctx.currentTime - 0.25) music.nextLoopAt = ctx.currentTime + 0.05;
@@ -440,13 +439,32 @@ function pumpMusic() {
   }
 }
 
-/** Stop queueing loops; notes already scheduled ring out. */
+/**
+ * Stop queueing loops, then fade out and detach the tune's own channel. Every
+ * loop is queued in one go, so a tune that is merely not rescheduled would keep
+ * sounding notes queued for the rest of its loop: the channel is what silences
+ * them, at once, without a click.
+ */
 function haltMusic() {
   if (musicTimer) {
     clearInterval(musicTimer);
     musicTimer = 0;
   }
   music = null;
+  const channel = musicGain;
+  musicGain = null;
+  if (!channel) return;
+  const now = ctx.currentTime;
+  try {
+    channel.gain.cancelScheduledValues(now);
+    channel.gain.setValueAtTime(channel.gain.value, now);
+    channel.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
+  } catch {
+    // A refused ramp still leaves the channel detached below.
+  }
+  // Detaching drops every note already queued on it, so none can leak into
+  // the next tune; the fade first keeps the cut from clicking.
+  window.setTimeout(() => channel.disconnect(), 400);
 }
 
 /** Switch to a looping tune, or hold it until the first gesture wakes audio. */
@@ -458,6 +476,10 @@ export function playMusic(name) {
   const build = TRACKS[name];
   if (!build) return;
   const tune = build();
+  const channel = ctx.createGain();
+  channel.gain.value = MUSIC_GAIN;
+  channel.connect(musicBus);
+  musicGain = channel;
   music = { name, length: tune.length, events: tune.events, nextLoopAt: ctx.currentTime + 0.16 };
   pumpMusic();
   musicTimer = setInterval(pumpMusic, 90);
