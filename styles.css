@@ -20,18 +20,27 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
+  padding:
+    max(12px, env(safe-area-inset-top))
+    max(12px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom))
+    max(12px, env(safe-area-inset-left));
   background:
     radial-gradient(circle at 50% -10%, #3a2861 0%, #201534 45%, #0d0817 100%);
   color: var(--cream);
   font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   user-select: none;
+  touch-action: none;
+  overscroll-behavior: none;
 }
 
 #stage {
   position: relative;
-  width: min(100%, calc((100vh - 32px) * 320 / 224));
+  /* Fits the window in either orientation: the width wins in portrait, the
+     height caps it in landscape, and dvh keeps phone browser chrome in view. */
+  width: min(100%, calc((100vh - 24px) * 320 / 224));
+  width: min(100%, calc((100dvh - 24px) * 320 / 224));
   aspect-ratio: 320 / 224;
   container-type: size;
   overflow: hidden;
@@ -219,7 +228,11 @@ canvas#game {
 .panel {
   max-width: 94%;
   max-height: 96cqh;
-  overflow: hidden;
+  /* On a short phone screen a panel scrolls instead of hiding its button. */
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
   padding: 2.6cqw 3.4cqw;
   text-align: center;
   color: var(--ink);
@@ -473,4 +486,76 @@ kbd {
   color: #cdbfe6;
   white-space: nowrap;
   pointer-events: none;
+}
+
+/* ---------------- Touch controls ---------------- */
+
+/* main.js tags a touch device with `has-touch`; its buttons mirror the keys
+   and sit over the floor band, so the play area stays clear in either
+   orientation. They scale with the stage, not the window. */
+
+.touch { display: none; }
+.controls .touch-only { display: none; }
+
+.has-touch .touch {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: block;
+  pointer-events: none;
+}
+
+.has-touch .touch-side {
+  position: absolute;
+  bottom: 2.6cqw;
+  display: flex;
+  gap: 2cqw;
+}
+.has-touch .touch-side.left { left: 2.6cqw; }
+.has-touch .touch-side.right { right: 2.6cqw; }
+
+.has-touch .touch-btn {
+  width: 13.5cqw;
+  height: 13.5cqw;
+  padding: 0;
+  border-radius: 50%;
+  border: 0.7cqw solid rgba(255, 226, 168, 0.6);
+  background: rgba(22, 13, 38, 0.42);
+  color: #ffe9b8;
+  font-family: inherit;
+  font-size: 5.4cqw;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  text-shadow: 0.4cqw 0.4cqw 0 #1a1026;
+}
+.has-touch .touch-btn.held {
+  background: rgba(255, 209, 102, 0.55);
+  border-color: #ffe08a;
+  transform: scale(0.94);
+}
+.has-touch .touch-btn.jump { background: rgba(58, 36, 92, 0.55); }
+.has-touch .touch-btn.attack { background: rgba(118, 44, 74, 0.5); }
+
+.has-touch .touch-pause {
+  position: absolute;
+  top: 2.2cqw;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 8.4cqw;
+  height: 8.4cqw;
+  font-size: 2.8cqw;
+  background: rgba(22, 13, 38, 0.55);
+}
+.has-touch .touch-pause.held { transform: translateX(-50%) scale(0.94); }
+
+.has-touch .controls .touch-only { display: flex; }
+.has-touch .controls .keys-only { display: none; }
+
+/* A phone on its side leaves little room: the panel keeps its button in view. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .controls { display: none; }
 }
