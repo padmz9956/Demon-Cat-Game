@@ -7,6 +7,9 @@ const MASTER_GAIN = 0.5;
 let ctx = null;
 let out = null;
 let noiseBuffer = null;
+// True while the browser holds the context suspended, i.e. before it has
+// accepted a gesture; the tune is restarted once it lets the clock run.
+let suspended = false;
 
 /** Create (or wake) the context. Call it from a user gesture, e.g. the Start click. */
 export function unlockAudio() {
@@ -27,6 +30,11 @@ export function unlockAudio() {
     musicBus.connect(master);
     ctx = created;
     out = master;
+    suspended = created.state !== 'running';
+    // A phone keeps the context suspended until it accepts a gesture; notes
+    // queued in the meantime would arrive late or not at all, so the tune is
+    // started again the moment the browser lets the clock run.
+    if (created.addEventListener) created.addEventListener('statechange', onContextState);
     wake();
   } catch {
     // A throw happens before ctx is set, so playSfx simply stays silent.
@@ -39,6 +47,18 @@ export function unlockAudio() {
 // than left as an unhandled rejection.
 function wake() {
   if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
+}
+
+/** The browser released the audio clock: start the current tune over cleanly. */
+function onContextState() {
+  if (!ctx) return;
+  if (ctx.state === 'running') {
+    if (!suspended) return;
+    suspended = false;
+    restartMusic();
+  } else if (ctx.state === 'suspended') {
+    suspended = true;
+  }
 }
 
 function whiteNoise(created) {
@@ -525,6 +545,14 @@ function haltMusic() {
   // Detaching drops every note already queued on it, so none can leak into
   // the next tune; the fade first keeps the cut from clicking.
   window.setTimeout(() => channel.disconnect(), 400);
+}
+
+/** Start the current tune again from its first loop, e.g. when audio wakes. */
+function restartMusic() {
+  const name = music && music.name;
+  if (!name) return;
+  haltMusic();
+  playMusic(name);
 }
 
 /** Switch to a looping tune, or hold it until the first gesture wakes audio. */
