@@ -128,6 +128,23 @@ const SFX = {
     tone(t, { type: 'sawtooth', from: 260, to: 110, dur: 0.2, peak: 0.18 });
     noise(t, { filter: 'lowpass', freq: 900, sweep: 300, dur: 0.18, peak: 0.16 });
   },
+  // Cheese leaving the angel: a small wax pluck that falls away.
+  drop(t) {
+    tone(t, { type: 'sine', from: 760, to: 420, dur: 0.08, peak: 0.14 });
+    noise(t, { filter: 'bandpass', freq: 900, sweep: 280, dur: 0.05, peak: 0.05 });
+  },
+  // Cheese landing or hitting Mittens: a wet slap over a low knock.
+  splat(t) {
+    noise(t, { filter: 'bandpass', freq: 2200, sweep: 500, dur: 0.14, peak: 0.2 });
+    tone(t, { type: 'sine', from: 200, to: 90, dur: 0.12, peak: 0.2 });
+  },
+  // The angel goes down: a long fall from grace, ending in a low boom.
+  bossDown(t) {
+    tone(t, { type: 'sawtooth', from: 980, to: 120, dur: 0.5, peak: 0.16 });
+    tone(t, { type: 'triangle', from: 620, to: 160, dur: 0.45, peak: 0.12 });
+    noise(t, { filter: 'highpass', freq: 4000, sweep: 600, dur: 0.5, peak: 0.06 });
+    tone(t + 0.18, { type: 'sine', from: 120, to: 40, dur: 0.35, peak: 0.22 });
+  },
   // Two quick triangle notes, the coin chime.
   fish(t) {
     tone(t, { type: 'triangle', from: 880, dur: 0.055, peak: 0.18 });
