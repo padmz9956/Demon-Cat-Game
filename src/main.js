@@ -3,10 +3,10 @@ import { Input } from './input.js';
 import { buildLevel, buildBossRoom, hasBoss, LEVELS } from './levels.js';
 import { Player } from './player.js';
 import { Enemy } from './enemies.js';
-import { Boss } from './boss.js';
+import { Boss, GroundBoss } from './boss.js';
 import { POWERS, randomPower, firePower } from './powers.js';
 import { drawWorld } from './render.js';
-import { unlockAudio, playSfx, playMusic } from './audio.js?v=4';
+import { unlockAudio, playSfx, playMusic } from './audio.js?v=5';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -59,6 +59,7 @@ const game = {
   particles: [],
   boss: null,
   cheeses: [],
+  waves: [],
   camX: 0,
   time: 0,
   fish: 0,
@@ -76,6 +77,13 @@ let bannerTimer = 0;
 /* ------------------------------------------------------------------ */
 /* Setup                                                              */
 /* ------------------------------------------------------------------ */
+
+/** The boss that follows a room: the kitchen's angel hovers, the living
+ *  room's organist stays planted on the floor. */
+function makeBoss(index, level) {
+  if (index === 1) return new GroundBoss((level.width * TILE) / 2 - 16, 12 * TILE);
+  return new Boss((level.width * TILE) / 2 - 15, 52);
+}
 
 /** The state a room (or its boss arena) needs; an arena has no mice or pickups. */
 function setupLevel(index, boss = false) {
@@ -95,7 +103,8 @@ function setupLevel(index, boss = false) {
   game.projectiles = [];
   game.particles = [];
   game.cheeses = [];
-  game.boss = boss ? new Boss((level.width * TILE) / 2 - 15, 52) : null;
+  game.waves = [];
+  game.boss = boss ? makeBoss(index, level) : null;
   game.player = new Player(level.spawn.x, level.spawn.y);
   game.camX = clamp(level.spawn.x - VIEW_W * 0.42, 0, level.width * TILE - VIEW_W);
   game.time = 0;
@@ -113,12 +122,19 @@ function roomMusic(index) {
   return ROOM_MUSIC[index] || 'kitchen';
 }
 
+// Each boss room has its own fight tune, so a fight never sounds like its room.
+const BOSS_TUNES = ['boss', 'hearth'];
+
+function bossMusic(index) {
+  return BOSS_TUNES[index] || 'boss';
+}
+
 /** Load a room or its boss arena and start play in it, with its own tune. */
 function enterLevel(index, boss = false) {
   setupLevel(index, boss);
   // Each tune has its own channel, so this replaces the room loop rather
   // than letting it play on over the boss fight.
-  playMusic(boss ? 'boss' : roomMusic(index));
+  playMusic(boss ? bossMusic(index) : roomMusic(index));
   hideOverlays();
   game.state = 'playing';
   showBanner(game.level.name, game.level.subtitle);
@@ -138,7 +154,7 @@ function startBossFight() {
   enterLevel(game.levelIndex, true);
 }
 
-/** One tick of the boss, its falling cheese and the damage the cheese does. */
+/** One tick of the boss: its attacks, their damage and the floor it sends. */
 function updateBoss() {
   // A hit from anywhere that empties the boss bar must end the fight.
   if (game.boss.hp === 0) {
@@ -146,10 +162,19 @@ function updateBoss() {
     return;
   }
 
-  const cheese = game.boss.update(game.level, game.player.x + game.player.w / 2);
-  if (cheese) {
-    game.cheeses.push(cheese);
-    playSfx('drop');
+  const spawned = game.boss.update(game.level, game.player.x + game.player.w / 2);
+  if (spawned) {
+    // The angel drops one cheese; the hearth mouse slams out two floor waves.
+    for (const item of Array.isArray(spawned) ? spawned : [spawned]) {
+      if (item.kind === 'wave') {
+        game.waves.push(item);
+        playSfx('slam');
+        game.shake = 9;
+      } else {
+        game.cheeses.push(item);
+        playSfx('drop');
+      }
+    }
   }
 
   const p = game.player;
@@ -176,12 +201,32 @@ function updateBoss() {
     if (ch.y > game.level.height * TILE + 20) ch.dead = true;
   }
   game.cheeses = game.cheeses.filter((ch) => !ch.dead);
+
+  const arenaW = game.level.width * TILE;
+  for (const wv of game.waves) {
+    wv.x += wv.vx;
+    if (wv.x + wv.w < 0 || wv.x > arenaW) {
+      wv.dead = true;
+      burst(wv.x + wv.w / 2, wv.y + wv.h, 4, {
+        color: '#ffb35c',
+        speed: 1.2,
+        life: 16,
+        grav: 0.06,
+      });
+    } else if (overlap(p, wv)) {
+      wv.dead = true;
+      playSfx('splat');
+      hurtPlayer(wv.x + wv.w / 2, false);
+    }
+  }
+  game.waves = game.waves.filter((wv) => !wv.dead);
 }
 
 function finishBoss() {
   playSfx('bossDown');
   game.boss = null;
   game.cheeses = [];
+  game.waves = [];
   burst(game.player.x + game.player.w / 2, game.player.y + 8, 30, {
     color: '#ffe9a8',
     speed: 3,
