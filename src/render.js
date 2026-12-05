@@ -35,6 +35,7 @@ export function drawWorld(ctx, game) {
   for (const e of game.enemies) if (!e.dead) drawMouse(ctx, e, game.time);
   if (game.boss) drawBoss(ctx, game.boss, game.time);
   drawCheeses(ctx, game);
+  drawWaves(ctx, game);
   drawProjectiles(ctx, game);
   if (game.player) drawPlayer(ctx, game.player, game);
   drawParticles(ctx, game);
@@ -617,6 +618,12 @@ function drawBoss(ctx, boss, time) {
   const cx = Math.round(boss.x + boss.w / 2);
   const feet = Math.round(boss.y + boss.h);
 
+  if (boss.kind === 'hearth') {
+    drawHearthBoss(ctx, boss, time, cx, feet);
+    drawBossHealth(ctx, boss);
+    return;
+  }
+
   // Holy light around the wings, so the dive reads as coming into reach.
   const glow = ctx.createRadialGradient(cx, feet - 22, 4, cx, feet - 22, 48);
   glow.addColorStop(0, 'rgba(255,240,190,0.32)');
@@ -636,6 +643,45 @@ function drawBoss(ctx, boss, time) {
   ctx.restore();
 
   drawBossHealth(ctx, boss);
+}
+
+/** The hearth mouse: planted on the floor, with a growing ring as it winds up. */
+function drawHearthBoss(ctx, boss, time, cx, feet) {
+  if (boss.slam > 0) {
+    const charge = 1 - boss.slam / boss.windup;
+    const r = 10 + charge * 30;
+    const ring = ctx.createRadialGradient(cx, feet - 2, 2, cx, feet - 2, r);
+    ring.addColorStop(0, `rgba(255, 170, 90, ${0.28 + charge * 0.3})`);
+    ring.addColorStop(1, 'rgba(255, 170, 90, 0)');
+    ctx.fillStyle = ring;
+    ctx.fillRect(cx - r, feet - r, r * 2, r * 2);
+
+    // The boards crack open under it as the wind-up runs out.
+    ctx.strokeStyle = `rgba(255, 209, 102, ${0.3 + charge * 0.6})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(cx, feet - 1, 6 + charge * 22, 2 + charge * 3, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // A floor shadow instead of the angel's holy glow: it never leaves the boards.
+  ctx.save();
+  ctx.globalAlpha = 0.22;
+  ctx.fillStyle = '#000';
+  ctx.beginPath();
+  ctx.ellipse(cx, feet - 1, 17, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  ctx.save();
+  ctx.translate(cx, feet);
+  ctx.scale(2 * (boss.dir < 0 ? -1 : 1), 2);
+  drawMouse(
+    ctx,
+    { x: -boss.w / 4, y: -boss.h / 2, w: boss.w / 2, h: boss.h / 2, type: 'guard', dir: 1, seed: 1.7, flash: boss.flash },
+    time
+  );
+  ctx.restore();
 }
 
 /** One pip per hit above the boss's head, so it never covers the HUD icons. */
@@ -665,6 +711,37 @@ function drawCheeses(ctx, game) {
     ctx.fillRect(x + 7, y + 5, 2, 1);
     ctx.fillStyle = 'rgba(255,255,255,0.55)';
     ctx.fillRect(x + 1, y + 2, 2, 1);
+  }
+}
+
+/** The hearth mouse's floor waves: fire that races along the boards. */
+function drawWaves(ctx, game) {
+  for (const wv of game.waves) {
+    const x = Math.round(wv.x);
+    const y = Math.round(wv.y);
+    const dir = wv.vx < 0 ? -1 : 1;
+    const h = wv.h;
+
+    const glow = ctx.createRadialGradient(x + wv.w / 2, y + h / 2, 1, x + wv.w / 2, y + h / 2, 18);
+    glow.addColorStop(0, 'rgba(255,170,80,0.34)');
+    glow.addColorStop(1, 'rgba(255,170,80,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(x - 14, y - 12, wv.w + 28, h + 24);
+
+    // Three flames licking back the way the wave came.
+    for (let i = 0; i < 3; i++) {
+      const fx = x + 2 + i * 3;
+      const lick = 6 + Math.sin(game.time * 0.32 + i * 1.6) * 2;
+      ctx.fillStyle = i % 2 ? '#ffd166' : '#ff7a3d';
+      ctx.beginPath();
+      ctx.moveTo(fx - 2, y + h);
+      ctx.quadraticCurveTo(fx - 2 - dir * 3, y + h - lick * 0.6, fx - dir * 2, y + h - lick);
+      ctx.quadraticCurveTo(fx + 2 - dir * 3, y + h - lick * 0.6, fx + 2, y + h);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.fillStyle = '#8a3d1c';
+    ctx.fillRect(x, y + h - 1, wv.w, 1);
   }
 }
 
