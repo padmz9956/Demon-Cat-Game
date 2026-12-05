@@ -673,6 +673,9 @@ function drawHearthBoss(ctx, boss, time, cx, feet) {
   ctx.fill();
   ctx.restore();
 
+  // The close strike, drawn under the body so the paw reaches out of it.
+  drawPawStrike(ctx, boss);
+
   ctx.save();
   ctx.translate(cx, feet);
   ctx.scale(2 * (boss.dir < 0 ? -1 : 1), 2);
@@ -681,6 +684,54 @@ function drawHearthBoss(ctx, boss, time, cx, feet) {
     { x: -boss.w / 4, y: -boss.h / 2, w: boss.w / 2, h: boss.h / 2, type: 'guard', dir: 1, seed: 1.7, flash: boss.flash },
     time
   );
+  ctx.restore();
+}
+
+/**
+ * The close strike: a glint while it rears back, then three claw trails and
+ * a paw across its hitbox, staying low enough that a jump clears them.
+ */
+function drawPawStrike(ctx, boss) {
+  if (boss.strike > 0) {
+    // Rearing back: a glint in front of its paws is the only warning.
+    const front = boss.dir < 0 ? boss.x - 5 : boss.x + boss.w + 5;
+    ctx.save();
+    ctx.globalAlpha = 0.35 + Math.abs(Math.sin(boss.t * 0.5)) * 0.45;
+    ctx.strokeStyle = '#fff3c2';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(front, boss.y + boss.h - 26);
+    ctx.lineTo(front, boss.y + boss.h - 5);
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+
+  const hb = boss.hitbox;
+  if (!hb) return;
+  const near = boss.dir < 0 ? hb.x + hb.w : hb.x;
+  const far = boss.dir < 0 ? hb.x : hb.x + hb.w;
+  const y = hb.y + hb.h - 5;
+
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(255, 246, 210, 0.92)';
+  ctx.lineWidth = 2.2;
+  for (let i = 0; i < 3; i++) {
+    const yy = y - i * 5;
+    ctx.beginPath();
+    ctx.moveTo(near, yy - 4);
+    ctx.quadraticCurveTo((near + far) / 2, yy + 3, far, yy - 2);
+    ctx.stroke();
+  }
+  // The paw itself, planted on the boards at the end of the reach.
+  ctx.fillStyle = '#efe0c8';
+  ctx.strokeStyle = '#6a4a2c';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.ellipse(far + (boss.dir < 0 ? -3 : 3), y, 6, 4.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
   ctx.restore();
 }
 
