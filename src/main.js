@@ -6,7 +6,7 @@ import { Enemy } from './enemies.js';
 import { Boss, GroundBoss } from './boss.js';
 import { POWERS, randomPower, firePower } from './powers.js';
 import { drawWorld } from './render.js';
-import { unlockAudio, playSfx, playMusic } from './audio.js?v=5';
+import { unlockAudio, playSfx, playMusic } from './audio.js?v=6';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -178,6 +178,20 @@ function updateBoss() {
   }
 
   const p = game.player;
+
+  // It is solid: standing in its fur costs a heart, swing or no swing.
+  if (overlap(p, game.boss)) {
+    hurtPlayer(game.boss.x + game.boss.w / 2, false);
+    if (game.state !== 'playing') return;
+  }
+
+  // The paw only bites while it is out, and it stays low to the boards.
+  const paw = game.boss.hitbox;
+  if (paw && overlap(p, paw)) {
+    hurtPlayer(paw.x + paw.w / 2, false);
+    if (game.state !== 'playing') return;
+  }
+
   for (const ch of game.cheeses) {
     ch.vy = Math.min(ch.vy + 0.26, 6);
     ch.y += ch.vy;
@@ -215,7 +229,7 @@ function updateBoss() {
       });
     } else if (overlap(p, wv)) {
       wv.dead = true;
-      playSfx('splat');
+      playSfx('flare');
       hurtPlayer(wv.x + wv.w / 2, false);
     }
   }
