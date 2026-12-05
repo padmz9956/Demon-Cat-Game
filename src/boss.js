@@ -18,6 +18,7 @@ export class Boss {
     this.w = 30;
     this.h = 34;
     this.dir = 1;
+    this.kind = 'angel';
     this.maxHp = 16;
     this.hp = this.maxHp;
     this.flash = 0;
@@ -67,6 +68,114 @@ export class Boss {
         this.dropTimer = DROP_EVERY;
         return { x: this.x + this.w / 2 - 5, y: this.y + this.h - 2, w: 10, h: 8, vy: 0.4 };
       }
+    }
+    return null;
+  }
+
+  hit(dmg = 1) {
+    this.hp = Math.max(0, this.hp - dmg);
+    this.flash = 10;
+    return this.hp === 0;
+  }
+}
+
+// The living room's boss never leaves the floor: it stalks, charges and pounds
+// the boards, sending floor-fire racing out both ways that has to be jumped.
+// Its bar is the same sixteen pips as the kitchen's angel.
+const FLOOR_SPEED = 0.75;
+const FLOOR_SPEED_ENRAGED = 1.15;
+const CHARGE_SPEED = 2.7;
+const CHARGE_TICKS = 42;
+const STALK_TICKS = 120;
+// How long it plants itself before the floor moves: long enough to see it.
+const WINDUP_TICKS = 34;
+const SLAM_EVERY = 150;
+const ENRAGED_SLAM_EVERY = 96;
+const WAVE_SPEED = 2.35;
+const WAVE_H = 10;
+
+/** The living room's hearth mouse: a floor fight rather than a dive from above. */
+export class GroundBoss {
+  constructor(x, floorY) {
+    this.kind = 'hearth';
+    this.x = x;
+    this.w = 32;
+    this.h = 36;
+    this.y = floorY - this.h;
+    this.dir = 1;
+    this.maxHp = 16;
+    this.hp = this.maxHp;
+    this.flash = 0;
+    this.mode = 'stalk';
+    this.timer = STALK_TICKS;
+    this.slamTimer = SLAM_EVERY;
+    // Ticks of wind-up left before the floor gives way.
+    this.slam = 0;
+    this.windup = WINDUP_TICKS;
+    this.t = 0;
+  }
+
+  /** The fight quickens once its bar is half gone. */
+  get enraged() {
+    return this.hp * 2 <= this.maxHp;
+  }
+
+  /** One tick: stalk, charge or plant for a slam; hand back any new waves. */
+  update(level, playerX) {
+    this.t += 1;
+    if (this.flash > 0) this.flash -= 1;
+
+    if (this.slam > 0) {
+      this.slam -= 1;
+      if (this.slam > 0) return null;
+      this.slamTimer = this.enraged ? ENRAGED_SLAM_EVERY : SLAM_EVERY;
+      // Both ways from its feet: low enough to jump, fast enough to matter.
+      const y = this.y + this.h - WAVE_H;
+      const x = this.x + this.w / 2 - 6;
+      return [
+        { kind: 'wave', x, y, w: 12, h: WAVE_H, vx: -WAVE_SPEED },
+        { kind: 'wave', x, y, w: 12, h: WAVE_H, vx: WAVE_SPEED },
+      ];
+    }
+
+    this.slamTimer -= 1;
+    if (this.slamTimer <= 0) {
+      this.slam = this.windup;
+      return null;
+    }
+
+    // It always turns to the player, so a charge reads before it starts.
+    const gap = playerX - (this.x + this.w / 2);
+    if (gap !== 0) this.dir = gap < 0 ? -1 : 1;
+
+    if (this.mode === 'stalk') {
+      this.x += this.dir * (this.enraged ? FLOOR_SPEED_ENRAGED : FLOOR_SPEED);
+      this.timer -= 1;
+      if (this.timer <= 0) {
+        this.mode = 'charge';
+        this.timer = CHARGE_TICKS;
+      }
+    } else {
+      this.x += this.dir * CHARGE_SPEED;
+      this.timer -= 1;
+      if (this.timer <= 0) {
+        this.mode = 'stalk';
+        this.timer = STALK_TICKS;
+      }
+    }
+
+    const minX = TILE;
+    const maxX = level.width * TILE - TILE - this.w;
+    if (this.x < minX) {
+      this.x = minX;
+      this.dir = 1;
+      this.mode = 'stalk';
+      this.timer = STALK_TICKS;
+    } else if (this.x > maxX) {
+      this.x = maxX;
+      this.dir = -1;
+      this.mode = 'stalk';
+      this.timer = STALK_TICKS;
     }
     return null;
   }
