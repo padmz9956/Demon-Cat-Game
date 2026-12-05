@@ -168,6 +168,14 @@ const SFX = {
     noise(t, { filter: 'lowpass', freq: 1500, sweep: 160, dur: 0.26, peak: 0.28 });
     tone(t + 0.02, { type: 'square', from: 340, to: 130, dur: 0.1, peak: 0.06 });
   },
+  // A floor wave catches you: fire crackling over the boards, not a wet
+  // cheese landing, so the two hits never sound alike.
+  flare(t) {
+    noise(t, { filter: 'bandpass', freq: 1500, sweep: 360, dur: 0.18, peak: 0.26 });
+    tone(t, { type: 'sawtooth', from: 440, to: 96, dur: 0.2, peak: 0.16 });
+    tone(t + 0.03, { type: 'sine', from: 170, to: 52, dur: 0.18, peak: 0.2 });
+    noise(t, { filter: 'highpass', freq: 4200, sweep: 1200, dur: 0.14, peak: 0.09 });
+  },
   // The angel goes down: a long fall from grace, ending in a low boom.
   bossDown(t) {
     tone(t, { type: 'sawtooth', from: 980, to: 120, dur: 0.5, peak: 0.16 });
