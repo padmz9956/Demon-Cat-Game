@@ -93,6 +93,19 @@ const SLAM_EVERY = 150;
 const ENRAGED_SLAM_EVERY = 96;
 const WAVE_SPEED = 2.35;
 const WAVE_H = 10;
+// Close in, the floor stays still: it rears back and swipes with a paw. The
+// paw reaches further than the range that starts it, so backing off is the
+// only way to make the swing miss; it lands low, so a jump clears it too.
+const MELEE_RANGE = 46;
+// It keeps the boards between you: it closes in only while there is more room
+// than this left, so backing off to fight at range still brings the floor waves.
+const HOLD_DISTANCE = 70;
+const STRIKE_WINDUP = 22;
+const STRIKE_ACTIVE = 8;
+const STRIKE_REST = 34;
+const STRIKE_REACH = 30;
+// The paw comes down this much below its own height, always on the boards.
+const STRIKE_H = 22;
 
 /** The living room's hearth mouse: a floor fight rather than a dive from above. */
 export class GroundBoss {
@@ -112,6 +125,12 @@ export class GroundBoss {
     // Ticks of wind-up left before the floor gives way.
     this.slam = 0;
     this.windup = WINDUP_TICKS;
+    // Ticks of rear-back left, then of the paw being out, then before the
+    // next swing. The hitbox only exists while the paw is out.
+    this.strike = 0;
+    this.paw = 0;
+    this.pawRest = 0;
+    this.hitbox = null;
     this.t = 0;
   }
 
@@ -120,11 +139,56 @@ export class GroundBoss {
     return this.hp * 2 <= this.maxHp;
   }
 
-  /** One tick: stalk, charge or plant for a slam; hand back any new waves. */
+  /**
+   * One tick: swipe when close, slam the floor when the player is far away;
+   * hand back any new waves.
+   */
   update(level, playerX) {
     this.t += 1;
     if (this.flash > 0) this.flash -= 1;
 
+    // A paw already coming down finishes its swing, wherever the player runs.
+    if (this.paw > 0) {
+      this.paw -= 1;
+      if (this.paw === 0) {
+        this.hitbox = null;
+        this.pawRest = STRIKE_REST;
+      }
+      return null;
+    }
+    if (this.strike > 0) {
+      this.strike -= 1;
+      if (this.strike === 0) {
+        this.paw = STRIKE_ACTIVE;
+        // Low and in front: a jump clears it, standing next to it does not.
+        const x = this.dir < 0 ? this.x - STRIKE_REACH : this.x + this.w - 8;
+        this.hitbox = { x, y: this.y + this.h - STRIKE_H, w: STRIKE_REACH + 8, h: STRIKE_H };
+      }
+      return null;
+    }
+    if (this.pawRest > 0) this.pawRest -= 1;
+
+    // It always turns to the player, so a charge or a swing reads first.
+    const gap = playerX - (this.x + this.w / 2);
+    if (gap !== 0) this.dir = gap < 0 ? -1 : 1;
+
+    // Up close the boards stay still: it walks in and swipes instead. The
+    // slam timer keeps its countdown, so backing off brings the floor back.
+    if (Math.abs(gap) <= MELEE_RANGE) {
+      this.slam = 0;
+      this.mode = 'stalk';
+      this.timer = STALK_TICKS;
+      if (this.pawRest === 0) {
+        this.strike = STRIKE_WINDUP;
+        return null;
+      }
+      // While it catches its breath it closes in, so its fur still bites.
+      if (Math.abs(gap) > 16) this.x += this.dir * FLOOR_SPEED;
+      this.stayOnFloor(level);
+      return null;
+    }
+
+    // Far enough again: the floor moves come back.
     if (this.slam > 0) {
       this.slam -= 1;
       if (this.slam > 0) return null;
@@ -144,19 +208,16 @@ export class GroundBoss {
       return null;
     }
 
-    // It always turns to the player, so a charge reads before it starts.
-    const gap = playerX - (this.x + this.w / 2);
-    if (gap !== 0) this.dir = gap < 0 ? -1 : 1;
-
+    const hunt = Math.abs(gap) > HOLD_DISTANCE;
     if (this.mode === 'stalk') {
-      this.x += this.dir * (this.enraged ? FLOOR_SPEED_ENRAGED : FLOOR_SPEED);
+      if (hunt) this.x += this.dir * (this.enraged ? FLOOR_SPEED_ENRAGED : FLOOR_SPEED);
       this.timer -= 1;
       if (this.timer <= 0) {
         this.mode = 'charge';
         this.timer = CHARGE_TICKS;
       }
     } else {
-      this.x += this.dir * CHARGE_SPEED;
+      if (hunt) this.x += this.dir * CHARGE_SPEED;
       this.timer -= 1;
       if (this.timer <= 0) {
         this.mode = 'stalk';
@@ -164,6 +225,12 @@ export class GroundBoss {
       }
     }
 
+    this.stayOnFloor(level);
+    return null;
+  }
+
+  /** The boards stop it at either wall, and it turns back into the room. */
+  stayOnFloor(level) {
     const minX = TILE;
     const maxX = level.width * TILE - TILE - this.w;
     if (this.x < minX) {
@@ -177,7 +244,6 @@ export class GroundBoss {
       this.mode = 'stalk';
       this.timer = STALK_TICKS;
     }
-    return null;
   }
 
   hit(dmg = 1) {
