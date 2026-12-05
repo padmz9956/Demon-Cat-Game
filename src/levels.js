@@ -445,8 +445,20 @@ function attic() {
   return b.done();
 }
 
-// Boss rooms built so far, by the room they follow: the kitchen's angel mouse.
-const BOSS_ROOMS = { 0: kitchenBoss };
+function livingBoss() {
+  const b = new Builder(
+    { ...LEVELS[1], id: 'living-boss', subtitle: 'The choir sends its organist.' },
+    26
+  );
+  b.ground(0, 26);
+  b.spawnAt(2);
+  b.noDoor();
+  return b.done();
+}
+
+// Boss rooms built so far, by the room they follow: the kitchen's angel mouse
+// and the living room's organist, which keeps its feet on the floor.
+const BOSS_ROOMS = { 0: kitchenBoss, 1: livingBoss };
 
 export function hasBoss(roomIndex) {
   return roomIndex in BOSS_ROOMS;
