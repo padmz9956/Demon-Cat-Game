@@ -162,6 +162,12 @@ const SFX = {
     noise(t, { filter: 'bandpass', freq: 2200, sweep: 500, dur: 0.14, peak: 0.2 });
     tone(t, { type: 'sine', from: 200, to: 90, dur: 0.12, peak: 0.2 });
   },
+  // The floor gives way: a deep boom under a crack of splintering boards.
+  slam(t) {
+    tone(t, { type: 'sine', from: 120, to: 36, dur: 0.32, peak: 0.36 });
+    noise(t, { filter: 'lowpass', freq: 1500, sweep: 160, dur: 0.26, peak: 0.28 });
+    tone(t + 0.02, { type: 'square', from: 340, to: 130, dur: 0.1, peak: 0.06 });
+  },
   // The angel goes down: a long fall from grace, ending in a low boom.
   bossDown(t) {
     tone(t, { type: 'sawtooth', from: 980, to: 120, dur: 0.5, peak: 0.16 });
@@ -502,6 +508,53 @@ function livingTheme() {
   return { length: at(16), events };
 }
 
+/** The living room boss: 16 heavy beats at 144 bpm in E minor, all floor. */
+function hearthTheme() {
+  const beat = 60 / 144;
+  const events = [];
+  const at = (beats) => beats * beat;
+
+  const bars = [
+    { root: 40, tones: [64, 67, 71] }, // E minor
+    { root: 36, tones: [60, 64, 67] }, // C
+    { root: 43, tones: [62, 67, 71] }, // G
+    { root: 38, tones: [62, 66, 69] }, // D
+  ];
+
+  // The floor itself is the kit: a drum on every beat and a timpani on the bar.
+  bars.forEach((bar, b) => {
+    for (let i = 0; i < 4; i++) {
+      events.push({ at: at(b * 4 + i), play: (t) => kick(t, i % 2 === 0 ? 0.26 : 0.17) });
+    }
+    events.push({ at: at(b * 4 + 2.5), play: (t) => drum(t, 0.11, 0.16, 900, 180, 'lowpass') });
+    events.push({ at: at(b * 4 + 3), play: (t) => timpani(t, bar.root, 0.28) });
+  });
+
+  // A low march: basses on every half beat, stepping the fifth and the octave.
+  bars.forEach((bar, b) => {
+    for (let i = 0; i < 8; i++) {
+      const step = i % 2 === 0 ? 0 : 7;
+      const lift = i === 3 || i === 7 ? 12 : 0;
+      const midi = bar.root + step - 12 + lift;
+      events.push({ at: at(b * 4 + i * 0.5), play: (t) => bass(t, midi, beat * 0.4, 0.12) });
+    }
+  });
+
+  // Call and answer: the brass barks on the beat, the organ answers off it.
+  const call = [
+    [0, 64, 0.45], [0.75, 67, 0.3], [1.5, 71, 0.45], [2.25, 69, 0.3], [2.75, 67, 0.8],
+    [4, 64, 0.45], [4.75, 67, 0.3], [5.5, 72, 0.45], [6.25, 71, 0.3], [6.75, 67, 0.8],
+    [8, 67, 0.45], [8.75, 71, 0.3], [9.5, 74, 0.45], [10.25, 72, 0.3], [10.75, 71, 0.8],
+    [12, 69, 0.45], [12.75, 71, 0.3], [13.5, 74, 0.9], [14.5, 71, 1.2],
+  ];
+  for (const [beatAt, midi, beats] of call) {
+    events.push({ at: at(beatAt), play: (t) => brass(t, midi, beats * beat * 0.95, 0.1) });
+    events.push({ at: at(beatAt + 0.25), play: (t) => pluck(t, midi + 12, beat * 0.28, 0.055) });
+  }
+
+  return { length: at(16), events };
+}
+
 /** The boss fight loop: 16 beats at 168 bpm in D minor, all drive. */
 function bossTheme() {
   const beat = 60 / 168;
@@ -561,7 +614,7 @@ function bossTheme() {
   return { length: at(16), events };
 }
 
-const TRACKS = { title: titleTheme, kitchen: roomTheme, living: livingTheme, boss: bossTheme };
+const TRACKS = { title: titleTheme, kitchen: roomTheme, living: livingTheme, boss: bossTheme, hearth: hearthTheme };
 
 /** Queue whole loops of the current tune up to the lookahead. */
 function pumpMusic() {
