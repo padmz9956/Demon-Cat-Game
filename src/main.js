@@ -3,9 +3,9 @@ import { Input } from './input.js';
 import { buildLevel, buildBossRoom, hasBoss, LEVELS } from './levels.js';
 import { Player } from './player.js';
 import { Enemy } from './enemies.js';
-import { Boss, GroundBoss } from './boss.js';
+import { Boss, GroundBoss } from './boss.js?v=1';
 import { POWERS, randomPower, firePower } from './powers.js';
-import { drawWorld } from './render.js';
+import { drawWorld } from './render.js?v=1';
 import { unlockAudio, playSfx, playMusic } from './audio.js?v=6';
 
 const canvas = document.getElementById('game');
@@ -147,6 +147,14 @@ function startRun() {
   game.power = 'claw';
   ui.hud.classList.remove('hidden');
   enterLevel(0);
+}
+
+/** Dying sends you back to the room you fell in, not all the way to the
+ *  kitchen, so a boss fight costs the fight instead of the whole run. */
+function retryRun() {
+  game.hearts = game.maxHearts;
+  ui.hud.classList.remove('hidden');
+  enterLevel(game.levelIndex);
 }
 
 /** The kitchen's angel mouse: one screen wide, no door, just the fight. */
@@ -437,7 +445,8 @@ function handlePadMenu() {
   if (confirm) {
     if (game.state === 'title') {
       if (game.deviceChosen) beginRun();
-    } else if (game.state === 'gameOver' || game.state === 'victory') startRun();
+    } else if (game.state === 'gameOver') retryRun();
+    else if (game.state === 'victory') startRun();
     else if (game.state === 'levelClear') advanceLevel();
     else if (game.state === 'intro') endIntro();
   }
@@ -903,7 +912,8 @@ window.addEventListener('keydown', (e) => {
     // The device menu comes first; Enter starts only once it is answered.
     if (game.state === 'title' && !game.deviceChosen) return;
     if (game.state === 'title') beginRun();
-    else if (game.state === 'gameOver' || game.state === 'victory') startRun();
+    else if (game.state === 'gameOver') retryRun();
+    else if (game.state === 'victory') startRun();
     else if (game.state === 'levelClear') advanceLevel();
     e.preventDefault();
     return;
@@ -923,7 +933,7 @@ document.getElementById('startBtn').addEventListener('click', beginRun);
 ui.introScreen.addEventListener('pointerdown', endIntro);
 ui.introCrawl.addEventListener('animationend', endIntro);
 document.getElementById('nextBtn').addEventListener('click', advanceLevel);
-document.getElementById('retryBtn').addEventListener('click', startRun);
+document.getElementById('retryBtn').addEventListener('click', retryRun);
 document.getElementById('winBtn').addEventListener('click', startRun);
 document.getElementById('resumeBtn').addEventListener('click', togglePause);
 document.getElementById('keepBtn').addEventListener('click', () => choosePower(false));
