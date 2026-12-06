@@ -693,14 +693,26 @@ function drawHearthBoss(ctx, boss, time, cx, feet) {
  */
 function drawPawStrike(ctx, boss) {
   if (boss.strike > 0) {
-    // Rearing back: a glint in front of its paws is the only warning.
+    // Rearing back: a glint that grows, and a warm patch on the boards where
+    // the paw will come down, so the swing can be read and stepped out of.
+    const windup = boss.strikeWindup || 42;
+    const charge = 1 - boss.strike / windup;
     const front = boss.dir < 0 ? boss.x - 5 : boss.x + boss.w + 5;
+    const reachW = 38;
+    const reachX = boss.dir < 0 ? boss.x - reachW : boss.x + boss.w - 8;
+    const reachY = boss.y + boss.h - 22;
+
     ctx.save();
-    ctx.globalAlpha = 0.35 + Math.abs(Math.sin(boss.t * 0.5)) * 0.45;
+    ctx.globalAlpha = 0.08 + charge * 0.22;
+    ctx.fillStyle = '#ffb35c';
+    ctx.fillRect(reachX, reachY, reachW, 22);
+
+    ctx.globalAlpha = 0.35 + charge * 0.5 + Math.abs(Math.sin(boss.t * 0.5)) * 0.1;
     ctx.strokeStyle = '#fff3c2';
+    ctx.lineCap = 'round';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(front, boss.y + boss.h - 26);
+    ctx.moveTo(front, boss.y + boss.h - 26 - charge * 4);
     ctx.lineTo(front, boss.y + boss.h - 5);
     ctx.stroke();
     ctx.restore();
