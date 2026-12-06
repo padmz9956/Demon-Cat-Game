@@ -65,6 +65,8 @@ const game = {
   fish: 0,
   hearts: 5,
   maxHearts: 5,
+  lives: 5,
+  maxLives: 5,
   power: 'claw',
   pendingPower: null,
   powerPick: 1,
@@ -144,15 +146,17 @@ function enterLevel(index, boss = false) {
 function startRun() {
   game.fish = 0;
   game.hearts = game.maxHearts;
+  game.lives = game.maxLives;
   game.power = 'claw';
   ui.hud.classList.remove('hidden');
   enterLevel(0);
 }
 
-/** Dying sends you back to the room you fell in, not all the way to the
- *  kitchen, so a boss fight costs the fight instead of the whole run. */
+/** Out of lives: the run goes back to the start of the room you fell in,
+ *  not all the way to the kitchen, with a full stock of lives again. */
 function retryRun() {
   game.hearts = game.maxHearts;
+  game.lives = game.maxLives;
   ui.hud.classList.remove('hidden');
   enterLevel(game.levelIndex);
 }
@@ -350,7 +354,7 @@ function hideOverlays() {
 
 function updateHud() {
   [...ui.hearts.children].forEach((el, i) => el.classList.toggle('off', i >= game.hearts));
-  ui.livesCount.textContent = String(game.hearts);
+  ui.livesCount.textContent = String(game.lives);
   ui.fishCount.textContent = String(game.fish);
   const power = POWERS[game.power];
   ui.powerIcon.textContent = power.icon;
@@ -517,8 +521,10 @@ function hurtPlayer(sourceX, respawn) {
   burst(p.x + p.w / 2, p.y + p.h / 2, 10, { color: '#ff8fa3', speed: 2.4, life: 26, shape: 'star' });
   updateHud();
 
+  // The five small hearts are the hit points; the big heart in the corner
+  // counts the lives behind them.
   if (game.hearts <= 0) {
-    gameOver();
+    loseLife(respawn);
     return;
   }
 
@@ -534,6 +540,39 @@ function hurtPlayer(sourceX, respawn) {
     p.vx = dir * 3.4;
     p.vy = -4.6;
     p.grounded = false;
+  }
+}
+
+/** Empty hearts: spend one life, refill the hearts and stand back up on
+ *  the spot where Mittens fell. The last life spent ends the run. */
+function loseLife(respawn) {
+  const p = game.player;
+  game.lives -= 1;
+  game.hearts = game.maxHearts;
+  game.shake = 12;
+  burst(p.x + p.w / 2, p.y + p.h / 2, 24, {
+    color: '#ff5d7d',
+    speed: 3,
+    life: 42,
+    grav: 0.06,
+    shape: 'star',
+  });
+  updateHud();
+
+  if (game.lives <= 0) {
+    gameOver();
+    return;
+  }
+
+  p.invuln = 150;
+  p.vx = 0;
+  p.vy = 0;
+  // Falling into water or off the boards still puts you back on the last
+  // safe tile; a stomp, paw or boss hit leaves you where you stood.
+  if (respawn) {
+    p.x = p.lastSafe.x;
+    p.y = p.lastSafe.y;
+    game.camX = clamp(p.x - VIEW_W * 0.42, 0, game.level.width * TILE - VIEW_W);
   }
 }
 
