@@ -511,6 +511,71 @@ function dust(x, y) {
 /* Player damage                                                      */
 /* ------------------------------------------------------------------ */
 
+/** Standing room: no wall, water, flame or boss in the body, and a floor to
+ *  stand on under the feet. */
+function standingRoom(x, y) {
+  const p = game.player;
+  if (game.boss && overlap({ x, y, w: p.w, h: p.h }, game.boss)) return false;
+
+  const c0 = Math.floor((x + 1) / TILE);
+  const c1 = Math.floor((x + p.w - 1) / TILE);
+  const r0 = Math.floor((y + 1) / TILE);
+  const r1 = Math.floor((y + p.h - 1) / TILE);
+  for (let r = r0; r <= r1; r++) {
+    for (let c = c0; c <= c1; c++) {
+      const ch = charAt(game.level, c, r);
+      if (ch === '#' || ch === 'B' || ch === '~' || ch === '^') return false;
+    }
+  }
+
+  // A floor under the feet, from the feet row down a row: a spot kept two
+  // pixels above the boards still counts as standing on them.
+  const row = Math.floor((y + p.h - 1) / TILE);
+  for (let r = row; r <= row + 1; r++) {
+    for (let c = c0; c <= c1; c++) {
+      if (isFloor(game.level, c, r)) return true;
+    }
+  }
+  return false;
+}
+
+/** A lost life starts again where Mittens fell, so dying inside the boss (or
+ *  on a flame) would hand the next heart straight back the moment the grace
+ *  window ends. Step out to the last clear tile, or out from under the boss
+ *  onto the floor it stands on, so the new life always starts somewhere
+ *  that is safe to stand. */
+function stepOutOfDanger() {
+  const p = game.player;
+  if (standingRoom(p.x, p.y)) return;
+
+  if (standingRoom(p.lastSafe.x, p.lastSafe.y)) {
+    p.x = p.lastSafe.x;
+    p.y = p.lastSafe.y;
+    return;
+  }
+
+  // The boss has walked over the last safe tile: step out from under it, on
+  // the closer side, onto the same floor it stands on.
+  const boss = game.boss;
+  if (!boss || !overlap(p, boss)) return;
+  const away = p.x + p.w / 2 < boss.x + boss.w / 2 ? -1 : 1;
+  const floorY = boss.y + boss.h - p.h;
+  const room = game.level.width * TILE - TILE - p.w;
+  for (let step = 1; step <= 6; step++) {
+    // The closer side first, but into the wall it has no room left, so the
+    // step out is still tried the other way round.
+    for (const dir of [away, -away]) {
+      const x = dir < 0 ? boss.x - step * TILE : boss.x + boss.w + step * TILE - p.w;
+      if (x < TILE || x > room) continue;
+      if (standingRoom(x, floorY)) {
+        p.x = x;
+        p.y = floorY;
+        return;
+      }
+    }
+  }
+}
+
 function hurtPlayer(sourceX, respawn) {
   const p = game.player;
   if (!p || p.invuln > 0 || game.state !== 'playing') return;
@@ -568,12 +633,17 @@ function loseLife(respawn) {
   p.vx = 0;
   p.vy = 0;
   // Falling into water or off the boards still puts you back on the last
-  // safe tile; a stomp, paw or boss hit leaves you where you stood.
+  // safe tile; a stomp, paw or boss hit leaves you where you stood, unless
+  // that spot is inside the threat that took the life: then step out of it
+  // before the grace window runs out.
   if (respawn) {
     p.x = p.lastSafe.x;
     p.y = p.lastSafe.y;
-    game.camX = clamp(p.x - VIEW_W * 0.42, 0, game.level.width * TILE - VIEW_W);
   }
+  // The boss can have walked over the last safe tile since it was saved, so
+  // check the spot the new life starts on either way.
+  stepOutOfDanger();
+  game.camX = clamp(p.x - VIEW_W * 0.42, 0, game.level.width * TILE - VIEW_W);
 }
 
 function hazardUnderPlayer() {
@@ -640,7 +710,9 @@ function step() {
   }
 
   p.safeTimer += 1;
-  if (p.grounded && !hazard && p.safeTimer > 8) {
+  // Only clear floor counts as safe: standing inside the boss's fur must
+  // never become the tile a lost life stands back up on.
+  if (p.grounded && !hazard && p.safeTimer > 8 && standingRoom(p.x, p.y)) {
     p.lastSafe = { x: p.x, y: p.y - 2 };
     p.safeTimer = 0;
   }
