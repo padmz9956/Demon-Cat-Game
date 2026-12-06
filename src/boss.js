@@ -100,7 +100,9 @@ const MELEE_RANGE = 46;
 // It keeps the boards between you: it closes in only while there is more room
 // than this left, so backing off to fight at range still brings the floor waves.
 const HOLD_DISTANCE = 70;
-const STRIKE_WINDUP = 22;
+// Long enough that the glint reads before the paw lands, even up close: at the
+// range that starts it, stepping away clears the reach with ticks to spare.
+const STRIKE_WINDUP = 42;
 const STRIKE_ACTIVE = 8;
 const STRIKE_REST = 34;
 const STRIKE_REACH = 30;
@@ -128,6 +130,7 @@ export class GroundBoss {
     // Ticks of rear-back left, then of the paw being out, then before the
     // next swing. The hitbox only exists while the paw is out.
     this.strike = 0;
+    this.strikeWindup = STRIKE_WINDUP;
     this.paw = 0;
     this.pawRest = 0;
     this.hitbox = null;
